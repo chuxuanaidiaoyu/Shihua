@@ -54,7 +54,7 @@
    新版本就在 `CONTRIBUTORS` 顶部加一个 `{ version, date, note, people }` 条目。
 2. **App 内留名**（零门槛）：设置 → 签名墙输入名字点「✍️ 留名」，名字会本机保存并显示在当前版本墙上（带「本机」标记），也会写进导出备份 —— 把导出发给维护者即可被收录。
 
-> 当前 `CONTRIBUTORS` 里的 "Chuxuan" 是按项目发起人占位的，**可自行改名**。
+> 头像：把方形小图放进 `assets/avatars/`，并在 `CONTRIBUTORS` 里给自己那行加 `avatar: "assets/avatars/你的图.jpg"`（加载失败会自动回退 emoji）。当前 v1.0 的发起人是 🐶 **棉球**，头像路径为 `assets/avatars/mianqiu.jpg` —— 把棉球的照片放进去即可显示。
 
 ## 技术 & 扩展
 
