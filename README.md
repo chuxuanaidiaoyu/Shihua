@@ -9,7 +9,6 @@
 
 - **直接双击** `index.html` 用浏览器打开就能用。
 - 或挂到 **GitHub Pages / 任意静态托管**，手机浏览器打开后「添加到主屏幕」即可像 App 一样使用（联网托管时还会启用离线缓存）。
-- **安卓 APK**：`android/` 下是一个离线内嵌 WebView 工程，用 Android Studio 一键出包，完全离线、不申请权限。见 [android/README.md](android/README.md)。
 
 ### 日常 15 秒
 
@@ -55,7 +54,7 @@
    新版本就在 `CONTRIBUTORS` 顶部加一个 `{ version, date, note, people }` 条目。
 2. **App 内留名**（零门槛）：设置 → 签名墙输入名字点「✍️ 留名」，名字会本机保存并显示在当前版本墙上（带「本机」标记），也会写进导出备份 —— 把导出发给维护者即可被收录。
 
-> 头像：把方形小图放进 `assets/avatars/`，并在 `CONTRIBUTORS` 里给自己那行加 `avatar: "assets/avatars/你的图.jpg"`（加载失败会自动回退 emoji）。当前 v1.0 的发起人是 🐶 **棉球**，头像路径为 `assets/avatars/mianqiu.jpg` —— 把棉球的照片放进去即可显示。
+> 当前 `CONTRIBUTORS` 里的 "Chuxuan" 是按项目发起人占位的，**可自行改名**。
 
 ## 技术 & 扩展
 

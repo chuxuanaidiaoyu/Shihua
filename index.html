@@ -32,10 +32,6 @@
 
     --space: clamp(12px, 3vw, 18px);
     --maxw: 520px;
-    --nav-height: calc(68px + env(safe-area-inset-bottom));
-    --addbar-height: 52px;
-    --bottom-gap: 10px;
-    --bottom-fixed-space: calc(var(--nav-height) + var(--addbar-height) + var(--bottom-gap) + 16px);
 
     --text-base: clamp(0.95rem, 0.9rem + 0.4vw, 1.05rem);
     --text-title: clamp(1.5rem, 1.2rem + 2vw, 2rem);
@@ -67,17 +63,13 @@
     overscroll-behavior-y: contain;
   }
 
-  html, body { height: 100dvh; overflow: hidden; } /* app 外壳：页面不整体滚动，各视图内部滚动 */
-  body { display: flex; flex-direction: column; align-items: center; } /* app + 底部导航同处一个 flex 列 */
+  body { min-height: 100dvh; }
 
   .app {
-    width: 100%;
     max-width: var(--maxw);
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    padding: var(--space) var(--space) 0;
+    margin: 0 auto;
+    padding: var(--space) var(--space) 88px;
+    min-height: 100dvh;
   }
 
   /* ============================================================
@@ -174,19 +166,14 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 12px;
-    flex: 1 1 auto;
-    min-height: 170px;
   }
   .pool {
     border: 3px solid;
     border-radius: var(--radius-blob);
     padding: 12px 10px;
-    min-height: 0;
+    min-height: 220px;
     box-shadow: var(--shadow-doodle);
     position: relative;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
   }
   .pool.flower { border-color: var(--color-flower-deep); background: var(--color-flower-soft); }
   .pool.shit   { border-color: var(--color-shit);       background: var(--color-shit-soft); }
@@ -204,8 +191,7 @@
     color: var(--color-ink-soft);
     font-weight: 400;
   }
-  .pool-list { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
-  .pool-list::-webkit-scrollbar { width: 0; height: 0; }
+  .pool-list { display: flex; flex-direction: column; gap: 8px; }
   .pool-empty {
     text-align: center;
     color: var(--color-ink-soft);
@@ -298,15 +284,17 @@
      底部记一笔栏 + 导航
      ============================================================ */
   .addbar {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 62px;
+    width: min(var(--maxw), calc(100% - 24px));
     display: flex;
     gap: 8px;
-    width: 100%;
-    margin-top: 10px;
-    flex: none;
+    z-index: 20;
   }
   .addbar input {
     flex: 1;
-    min-width: 0;
     font-family: inherit;
     font-size: 1rem;
     padding: 12px 14px;
@@ -318,7 +306,6 @@
   }
   .addbar input:focus { border-color: var(--color-flower-deep); }
   .btn-add {
-    flex: none;
     font-family: inherit;
     font-size: 1rem;
     font-weight: 700;
@@ -334,15 +321,13 @@
   .btn-add:active { transform: translateY(2px); box-shadow: var(--shadow-doodle); }
 
   nav.tabs {
-    flex: none;
-    width: 100%;
-    max-width: var(--maxw);
-    position: relative;
-    z-index: 2;
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
     background: var(--color-paper-2);
     border-top: 2.5px solid var(--color-line);
     display: flex;
     justify-content: space-around;
+    z-index: 25;
     padding-bottom: env(safe-area-inset-bottom);
   }
   nav.tabs button {
@@ -367,34 +352,7 @@
      视图切换
      ============================================================ */
   .view { display: none; }
-  .view.active { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; animation: fadeIn 200ms var(--ease); }
-  /* 可滚动视图：内部滚动（底部留白已由 .app 统一预留） */
-  #view-orchard.active, #view-report.active, #view-settings.active {
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding-bottom: 6px;
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-line) transparent;
-  }
-  #view-orchard.active::-webkit-scrollbar,
-  #view-report.active::-webkit-scrollbar,
-  #view-settings.active::-webkit-scrollbar { width: 6px; }
-  #view-orchard.active::-webkit-scrollbar-thumb,
-  #view-report.active::-webkit-scrollbar-thumb,
-  #view-settings.active::-webkit-scrollbar-thumb { background: var(--color-line); border-radius: 6px; }
-  /* 今天：头部+中部滚动+底部停靠输入栏，刚好一屏 */
-  #view-today.active { overflow: hidden; padding: 0 2px 8px; }
-  .today-scroll {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;           /* 关键：不让卡片阴影撑出横向滚动条 */
-    display: flex;
-    flex-direction: column;
-    padding: 2px 4px 0;           /* 给描边/阴影留出空间，避免被裁切 */
-    scrollbar-width: none;        /* Firefox：隐藏滚动条（仍可滚动） */
-  }
-  .today-scroll::-webkit-scrollbar { width: 0; height: 0; }  /* WebKit：隐藏 */
+  .view.active { display: block; animation: fadeIn 200ms var(--ease); }
 
   .section-title {
     font-size: 1.3rem;
@@ -631,24 +589,9 @@
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
 
-  /* 桌面且高度足够时稍微宽松 */
-  @media (min-width: 560px) and (min-height: 760px) {
+  /* 桌面稍微宽松 */
+  @media (min-width: 560px) {
     .pool { min-height: 260px; }
-  }
-
-  /* 矮屏收紧间距，优先保证"今天"初始态能一屏看完 */
-  @media (max-height: 720px) {
-    :root { --space: 10px; }
-    .brand { font-size: 1.45rem; }
-    .sub { font-size: 0.86rem; gap: 6px; }
-    .pool { min-height: 170px; padding: 10px 8px; }
-    .pool-head { margin-bottom: 5px; padding-bottom: 4px; font-size: 0.98rem; }
-    .pool-head .big { font-size: 1.45rem; }
-    .pool-empty { padding: 12px 4px; }
-    .dash { padding: 10px 12px; }
-    .dash-row { padding: 2px 0; }
-    .ratio-bar-wrap { margin-top: 6px; }
-    .addbar input, .btn-add { padding-top: 10px; padding-bottom: 10px; }
   }
 
   /* ============================================================
@@ -666,8 +609,8 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 
-  /* 内容需在颗粒之上；固定层保持各自的 position，避免底栏掉回文档流 */
-  .app { position: relative; z-index: 2; }
+  /* 内容需在颗粒之上 */
+  .app, nav.tabs, .addbar, .modal-mask, .toast { position: relative; z-index: 2; }
 
   /* 给主要面板/卡片当"画布"，承载手绘描边 */
   .pool, .dash, .setting-block, .report-box,
@@ -833,20 +776,6 @@
     overflow: hidden;
   }
   #my-ava-preview { display: inline-flex; }
-
-  /* DeepSeek 连接测试状态 */
-  .ds-status {
-    margin-top: 10px;
-    font-size: 0.86rem;
-    padding: 9px 11px;
-    border-radius: 10px;
-    border: 1.5px dashed var(--color-line);
-    line-height: 1.5;
-    word-break: break-word;
-  }
-  .ds-status.ok   { color: var(--color-good); border-color: var(--color-good); background: #EEF7EE; }
-  .ds-status.fail { color: var(--color-warn); border-color: var(--color-warn); background: #FCE9E8; }
-  .ds-status.warn { color: var(--color-shit-deep); border-color: var(--color-shit); background: #FFF8E6; }
   .sig-me { background: var(--color-flower-soft); border-color: var(--color-flower-deep); }
   .sig-me::after {
     content: "本机";
@@ -896,12 +825,11 @@
   <div class="app">
     <!-- ===================== 今天 ===================== -->
     <section class="view active" id="view-today">
-      <div class="today-scroll">
       <header class="top">
         <div class="brand"><span class="emoji">💩</span><span class="emoji">🌸</span> Shihua</div>
         <div class="sub">
           <span id="today-label">📅 今天</span>
-          <span class="pill" id="target-pill">🎯 含屎量目标 ≤<b id="target-text">30%</b></span>
+          <span class="pill" id="target-pill">🎯 目标粪花比 <b id="target-text">30%</b></span>
         </div>
       </header>
 
@@ -925,14 +853,6 @@
       </div>
 
       <div class="dash" id="dash"></div>
-      </div><!-- /today-scroll -->
-
-      <!-- 记一笔栏：停靠在「今天」底部，随内容上方滚动 -->
-      <div class="addbar" id="addbar">
-        <input type="text" id="add-input" placeholder="干了啥？记一笔…" maxlength="80"
-               enterkeyhint="done" autocomplete="off" />
-        <button class="btn-add" id="btn-add">+ 记一笔</button>
-      </div>
     </section>
 
     <!-- ===================== 果园 ===================== -->
@@ -963,8 +883,8 @@
       <div class="section-title">⚙️ 设置</div>
 
       <div class="setting-block">
-        <h3>🎯 含屎量目标</h3>
-        <p class="hint">每天工作里"屎"占的比例，不超过这个数就达标。越低越好。</p>
+        <h3>🎯 目标粪花比</h3>
+        <p class="hint">每天的"屎"占比不超过这个数就达标。越低越好。</p>
         <div class="field-row">
           <input type="range" id="set-ratio" min="0" max="100" step="5" />
           <span><b id="set-ratio-val">30</b>%</span>
@@ -1006,7 +926,6 @@
         <div class="btn-row">
           <button class="btn" id="btn-ds-test">🔌 测试连接</button>
         </div>
-        <div id="ds-test-status" class="ds-status" style="display:none;"></div>
       </div>
 
       <div class="setting-block">
@@ -1050,6 +969,13 @@
     </section>
   </div>
 
+  <!-- 记一笔栏（只在"今天"显示） -->
+  <div class="addbar" id="addbar">
+    <input type="text" id="add-input" placeholder="干了啥？记一笔…" maxlength="80"
+           enterkeyhint="done" autocomplete="off" />
+    <button class="btn-add" id="btn-add">+ 记一笔</button>
+  </div>
+
   <!-- 底部导航 -->
   <nav class="tabs">
     <button class="active" data-view="today"><span class="ic">📝</span>今天</button>
@@ -1071,7 +997,7 @@
    Shihua — 单文件屎花分类器
    模块划分（为后续扩展保留边界）：
      Store   : IndexedDB 仓储层（带 schema 版本）
-     Stats   : 含屎量 / 本周 / 预警 计算
+     Stats   : 粪花比 / 本周 / 预警 计算
      Report  : 周报生成（A 给领导 / B 给自己）
      Backup  : JSON 导出 / 导入
      UI      : 渲染 + 事件 + 动画
@@ -1118,7 +1044,7 @@ Shihua.Const = {
     {
       version: "1.0",
       date: "2026-06",
-      note: "初版：🌸💩 双池 · 拖拽发泄 · 含屎量 · 🍎果园 · 周报 · ✨AI 整合",
+      note: "初版：🌸💩 双池 · 拖拽发泄 · 粪花比 · 🍎果园 · 周报 · ✨AI 整合",
       people: [
         { name: "棉球", role: "镇店之宝 · 首席舔屏官", emoji: "🐶", avatar: "assets/avatars/mianqiu.jpg" }
         // ↓ 你的名字加在这里；avatar 可填图片路径或留空（留空用 emoji / 名字首字）
@@ -1300,7 +1226,7 @@ Shihua.Store = (() => {
 })();
 
 /* ================================================================
-   Stats — 计算含屎量、本周、预警
+   Stats — 计算粪花比、本周、预警
    ================================================================ */
 Shihua.Stats = (() => {
   const C = Shihua.Const;
@@ -1314,7 +1240,7 @@ Shihua.Stats = (() => {
     return { flower, shit, total: flower + shit };
   }
 
-  // 含屎量 = 屎 / (屎+花)，越低越好。无数据返回 null
+  // 粪花比 = 屎 / (屎+花)，越低越好。无数据返回 null
   function ratio(list) {
     const { shit, total } = countByType(list);
     if (total === 0) return null;
@@ -1397,8 +1323,8 @@ Shihua.Report = (() => {
     const fruitNames = fruits.map((f) => f.fruit).join(" + ") || "（还没填果实）";
 
     const ratioLine = r === null
-      ? "📈 含屎量：本周还没数据"
-      : `📈 含屎量：${r}% ${r > target ? "⚠️" : "✅"}（目标 ≤${target}%）`;
+      ? "📈 粪花比：本周还没数据"
+      : `📈 粪花比：${r}% ${r > target ? "⚠️" : "✅"}（目标${target}%）`;
 
     const lines = [
       "📊 本周盘点",
@@ -1436,7 +1362,7 @@ Shihua.AI = (() => {
       })),
       屎_杂事: shits.map((s) => s.content),
       量化成果: flowers.filter((f) => f.fruit).map((f) => f.fruit),
-      含屎量百分比: Shihua.Stats.ratio(week)
+      粪花比: Shihua.Stats.ratio(week)
     };
   }
 
@@ -1459,25 +1385,14 @@ Shihua.AI = (() => {
     return base + "/chat/completions";
   }
 
-  async function call(settings, body, timeoutMs) {
+  async function call(settings, body) {
     const key = (settings.deepseek_api_key || "").trim();
     if (!key) throw new Error("NO_KEY");
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs || 25000);
-    let res;
-    try {
-      res = await fetch(endpoint(settings), {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
-        body: JSON.stringify(body),
-        signal: ctrl.signal
-      });
-    } catch (e) {
-      if (e && e.name === "AbortError") throw new Error("TIMEOUT");
-      throw e; // 网络/跨域错误（TypeError）原样抛出，由 UI 翻译
-    } finally {
-      clearTimeout(timer);
-    }
+    const res = await fetch(endpoint(settings), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+      body: JSON.stringify(body)
+    });
     if (!res.ok) {
       let detail = "";
       try { const e = await res.json(); detail = (e.error && e.error.message) || JSON.stringify(e); }
@@ -1507,7 +1422,7 @@ Shihua.AI = (() => {
       messages: [{ role: "user", content: "ping" }],
       max_tokens: 1,
       stream: false
-    }, 15000);
+    });
     return true;
   }
 
@@ -1533,17 +1448,11 @@ Shihua.Backup = (() => {
   }
 
   function download(obj) {
-    const json = JSON.stringify(obj, null, 2);
-    const name = `shihua-backup-${Shihua.Util.localDate().replace(/-/g, "")}.json`;
-    // 安卓 APK 内：走原生「另存为」，规避 WebView 不支持 blob 下载
-    if (window.AndroidBridge && typeof window.AndroidBridge.saveBackup === "function") {
-      try { window.AndroidBridge.saveBackup(name, json); return; } catch (e) { /* 回退浏览器路径 */ }
-    }
-    const blob = new Blob([json], { type: "application/json" });
+    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = name;
+    a.download = `shihua-backup-${Shihua.Util.localDate().replace(/-/g, "")}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1745,9 +1654,9 @@ Shihua.UI = (() => {
     } else if (streak >= 3) {
       advice = `<div class="advice warn">⚠️ 连续${streak}天屎比花多 —— 你最近净铲屎了，明天给自己留点浇花的时间。</div>`;
     } else if (todayRatio > target) {
-      advice = `<div class="advice">今天含屎量有点高（${todayRatio}% > 目标 ≤${target}%），明天多浇花 🌸。</div>`;
+      advice = `<div class="advice">今天屎铲多了（${todayRatio}% > 目标${target}%），明天多浇花。</div>`;
     } else {
-      advice = `<div class="advice">今天稳住了 🌸 含屎量 ${todayRatio}% ≤ 目标 ${target}%，不错。</div>`;
+      advice = `<div class="advice">今天稳住了 🌸 粪花比 ${todayRatio}% ≤ 目标${target}%，不错。</div>`;
     }
 
     const barWidth = todayRatio === null ? 0 : todayRatio;
@@ -1755,13 +1664,13 @@ Shihua.UI = (() => {
       <div class="dash-row">
         <span class="dash-label">今日</span>
         <span class="dash-val">🌸 ${todayCount.flower}件 / 💩 ${todayCount.shit}件 ${
-          todayRatio === null ? "" : "— 含屎量 " +todayRatio + "%"
+          todayRatio === null ? "" : "— 粪花比 " + todayRatio + "%"
         }</span>
       </div>
       <div class="dash-row">
         <span class="dash-label">本周</span>
         <span class="dash-val">🌸 ${weekCount.flower}件 / 💩 ${weekCount.shit}件 ${
-          weekRatio === null ? "" : "— 含屎量 " +weekRatio + "%"
+          weekRatio === null ? "" : "— 粪花比 " + weekRatio + "%"
         }</span>
       </div>
       <div class="ratio-bar-wrap" title="屎占比，越短越好">
@@ -2276,7 +2185,6 @@ Shihua.UI = (() => {
       const v = e.target.value.trim();
       state.settings.deepseek_api_key = v;
       await Shihua.Store.settings.set("deepseek_api_key", v);
-      setTestStatus("", "");
       toast(v ? "已保存 Key 🔑（仅本机）" : "已清空 Key");
     });
     $("set-ds-base").addEventListener("change", async (e) => {
@@ -2382,8 +2290,7 @@ Shihua.UI = (() => {
   function humanizeAIError(err) {
     const m = String((err && err.message) || err || "");
     if (m === "NO_KEY") return "还没填 API Key（去设置里填）";
-    if (m === "TIMEOUT") return "请求超时，接口没响应（检查网络 / 接口地址 / Key）";
-    if (err && (err.name === "TypeError" || err.name === "AbortError")) return "连不上接口（网络问题，或浏览器跨域被拦截）。检查网络和接口地址";
+    if (err && err.name === "TypeError") return "连不上接口（网络问题，或浏览器跨域被拦截）。检查网络和接口地址";
     if (m.startsWith("API_401")) return "API Key 无效或未授权（401）";
     if (m.startsWith("API_402")) return "账户余额不足（402）";
     if (m.startsWith("API_403")) return "无权限（403）";
@@ -2422,35 +2329,15 @@ Shihua.UI = (() => {
     }
   }
 
-  function setTestStatus(msg, kind) {
-    const el = $("ds-test-status");
-    if (!el) return;
-    el.textContent = msg || "";
-    el.className = "ds-status" + (kind ? " " + kind : "");
-    el.style.display = msg ? "block" : "none";
-  }
   async function onAITest() {
     const btn = $("btn-ds-test");
-    if (!(state.settings.deepseek_api_key || "").trim()) {
-      setTestStatus("⚠️ 先在上面填 API Key 再测试", "warn");
-      return;
-    }
+    if (!(state.settings.deepseek_api_key || "").trim()) { toast("先填 API Key"); return; }
     btn.disabled = true;
     const old = btn.textContent;
     btn.textContent = "测试中…";
-    setTestStatus("⏳ 正在连接 DeepSeek…", "");
-    try {
-      await Shihua.AI.ping(state.settings);
-      setTestStatus("✅ 连接成功！现在可以去周报页用「AI 整合」了", "ok");
-      toast("连接成功 ✅");
-    } catch (err) {
-      console.error("[Shihua] 测试连接失败", err);
-      setTestStatus("❌ 连接失败：" + humanizeAIError(err), "fail");
-      toast("连接失败 ❌");
-    } finally {
-      btn.disabled = false;
-      btn.textContent = old;
-    }
+    try { await Shihua.AI.ping(state.settings); toast("连接成功 ✅"); }
+    catch (err) { console.error(err); toast("连接失败：" + humanizeAIError(err)); }
+    finally { btn.disabled = false; btn.textContent = old; }
   }
 
   /* ---------- 周报提醒（设定的那天） ---------- */
