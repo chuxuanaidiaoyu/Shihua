@@ -30,4 +30,15 @@ android {
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.0'
+
+    // 修复 "Duplicate class kotlin.*" —— Kotlin 1.8 起 jdk7/jdk8 已并入 kotlin-stdlib。
+    // 把旧的 jdk7/jdk8 产物对齐到 1.8.22（此版本它们是空壳），即可消除重复类。
+    constraints {
+        implementation('org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22') {
+            because 'kotlin-stdlib-jdk7 的内容已并入 kotlin-stdlib，对齐版本以避免重复类'
+        }
+        implementation('org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22') {
+            because 'kotlin-stdlib-jdk8 的内容已并入 kotlin-stdlib，对齐版本以避免重复类'
+        }
+    }
 }
