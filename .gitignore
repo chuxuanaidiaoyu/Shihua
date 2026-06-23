@@ -1,0 +1,20 @@
+# 本地工具 / 编辑器
+.claude/
+.vscode/
+.idea/
+
+# 操作系统
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 构建 / 打包产物（移动端测试包等）
+dist/
+
+# 日志 / 临时
+*.log
+.tmp_*
+*.tmp
+
+# 用户的个人导出备份（别误提交进仓库）
+shihua-backup-*.json

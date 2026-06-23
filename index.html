@@ -1,0 +1,2552 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#FFB7C5" />
+<meta name="description" content="Shihua — 跟你自己说实话。一个只有'记一笔'的屎花分类器。" />
+<title>Shihua · 屎花</title>
+<style>
+  /* ============================================================
+     设计令牌 (Design Tokens)
+     ============================================================ */
+  :root {
+    --color-flower: #FFB7C5;          /* 🌸 粉 */
+    --color-flower-deep: #E86A8C;
+    --color-flower-soft: #FFF0F4;
+    --color-shit: #8B6914;            /* 💩 棕 */
+    --color-shit-deep: #6B4F0E;
+    --color-shit-soft: #F5EFE0;
+    --color-ink: #3A332B;             /* 主文字 */
+    --color-ink-soft: #7A7064;
+    --color-paper: #FBF7EF;           /* 纸张底 */
+    --color-paper-2: #FFFDF8;
+    --color-line: #DDD3C2;
+    --color-warn: #D9534F;
+    --color-good: #5A9E5A;
+
+    --radius-blob: 18px 22px 16px 20px / 20px 16px 22px 18px; /* 手绘不规则圆角 */
+    --radius-card: 14px 16px 13px 15px / 15px 13px 16px 14px;
+    --shadow-doodle: 2px 3px 0 rgba(58, 51, 43, 0.14);
+    --shadow-lift: 3px 5px 0 rgba(58, 51, 43, 0.18);
+
+    --space: clamp(12px, 3vw, 18px);
+    --maxw: 520px;
+    --nav-height: calc(68px + env(safe-area-inset-bottom));
+    --addbar-height: 52px;
+    --bottom-gap: 10px;
+    --bottom-fixed-space: calc(var(--nav-height) + var(--addbar-height) + var(--bottom-gap) + 16px);
+
+    --text-base: clamp(0.95rem, 0.9rem + 0.4vw, 1.05rem);
+    --text-title: clamp(1.5rem, 1.2rem + 2vw, 2rem);
+
+    --duration: 240ms;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+    --font-hand: "LXGW WenKai", "霞鹜文楷", "Yuanti SC", "圆体-简",
+                 "Hanzipen SC", "翩翩体-简", "Xingkai SC", "Comic Sans MS",
+                 "Chalkboard SE", "Segoe UI", "PingFang SC",
+                 "Microsoft YaHei", system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-hand);
+    font-size: var(--text-base);
+    line-height: 1.5;
+    /* 涂鸦本：淡淡的格纹 */
+    background-image:
+      linear-gradient(rgba(221, 211, 194, 0.25) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(221, 211, 194, 0.18) 1px, transparent 1px);
+    background-size: 26px 26px, 26px 26px;
+    overscroll-behavior-y: contain;
+  }
+
+  html, body { height: 100dvh; overflow: hidden; } /* app 外壳：页面不整体滚动，各视图内部滚动 */
+  body { display: flex; flex-direction: column; align-items: center; } /* app + 底部导航同处一个 flex 列 */
+
+  .app {
+    width: 100%;
+    max-width: var(--maxw);
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: var(--space) var(--space) 0;
+  }
+
+  /* ============================================================
+     头部
+     ============================================================ */
+  header.top {
+    text-align: center;
+    margin-bottom: var(--space);
+    position: relative;
+  }
+  .brand {
+    font-size: var(--text-title);
+    font-weight: 700;
+    letter-spacing: 1px;
+    margin: 4px 0 2px;
+    display: inline-block;
+    transform: rotate(-1.2deg);
+  }
+  .brand .emoji { filter: drop-shadow(1px 1px 0 rgba(0,0,0,.1)); }
+  .sub {
+    color: var(--color-ink-soft);
+    font-size: 0.92rem;
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 10px;
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-blob);
+    background: var(--color-paper-2);
+    cursor: pointer;
+  }
+  .pill:active { transform: scale(0.96); }
+
+  /* ============================================================
+     待分类区
+     ============================================================ */
+  .pending-zone {
+    margin-bottom: var(--space);
+  }
+  .pending-zone:empty { display: none; }
+  .pending-card {
+    background: var(--color-paper-2);
+    border: 2.5px dashed var(--color-ink-soft);
+    border-radius: var(--radius-card);
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: var(--shadow-doodle);
+    animation: popUp var(--duration) var(--ease);
+    cursor: grab;
+    touch-action: none; /* 让指针拖拽接管，避免触发页面滚动 */
+    user-select: none;
+  }
+  .pending-card .content {
+    flex: 1;
+    font-size: 1.05rem;
+    word-break: break-word;
+  }
+  .pending-card .tag {
+    font-size: 0.75rem;
+    color: var(--color-ink-soft);
+    margin-bottom: 2px;
+  }
+  .sort-btns { display: flex; gap: 8px; }
+  .sort-btn {
+    border: 2.5px solid;
+    border-radius: 50% 48% 52% 50% / 50% 52% 48% 50%;
+    width: 46px;
+    height: 46px;
+    font-size: 1.5rem;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    background: var(--color-paper-2);
+    transition: transform 120ms var(--ease);
+  }
+  .sort-btn.flower { border-color: var(--color-flower-deep); }
+  .sort-btn.shit   { border-color: var(--color-shit); }
+  .sort-btn:active { transform: scale(0.88) rotate(-6deg); }
+
+  /* ============================================================
+     双池
+     ============================================================ */
+  .pools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    flex: 1 1 auto;
+    min-height: 170px;
+  }
+  .pool {
+    border: 3px solid;
+    border-radius: var(--radius-blob);
+    padding: 12px 10px;
+    min-height: 0;
+    box-shadow: var(--shadow-doodle);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .pool.flower { border-color: var(--color-flower-deep); background: var(--color-flower-soft); }
+  .pool.shit   { border-color: var(--color-shit);       background: var(--color-shit-soft); }
+  .pool.shake  { animation: shake 360ms var(--ease); }
+  .pool-head {
+    text-align: center;
+    font-weight: 700;
+    font-size: 1.05rem;
+    margin-bottom: 8px;
+    transform: rotate(-1deg);
+  }
+  .pool-head .big { font-size: 1.7rem; display: block; line-height: 1; }
+  .pool-count {
+    font-size: 0.78rem;
+    color: var(--color-ink-soft);
+    font-weight: 400;
+  }
+  .pool-list { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+  .pool-list::-webkit-scrollbar { width: 0; height: 0; }
+  .pool-empty {
+    text-align: center;
+    color: var(--color-ink-soft);
+    font-size: 0.85rem;
+    padding: 24px 6px;
+    opacity: 0.7;
+  }
+  .item-card {
+    background: var(--color-paper-2);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-card);
+    padding: 8px 10px;
+    cursor: pointer;
+    font-size: 0.95rem;
+    box-shadow: 1px 2px 0 rgba(58,51,43,.1);
+    word-break: break-word;
+    transition: transform 120ms var(--ease);
+  }
+  .item-card:active { transform: scale(0.97); }
+  .item-card .stage { margin-right: 4px; }
+  .item-card .fruit-line {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--color-flower-deep);
+    margin-top: 2px;
+  }
+  .item-card .note-line {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--color-ink-soft);
+    margin-top: 2px;
+    font-style: italic;
+  }
+  .item-card.flying-in { animation: flyIn 420ms var(--ease); }
+
+  /* ============================================================
+     仪表盘
+     ============================================================ */
+  .dash {
+    margin-top: var(--space);
+    background: var(--color-paper-2);
+    border: 2.5px solid var(--color-line);
+    border-radius: var(--radius-blob);
+    padding: 14px;
+    box-shadow: var(--shadow-doodle);
+  }
+  .dash-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+  }
+  .dash-row + .dash-row { border-top: 1.5px dashed var(--color-line); }
+  .dash-label { font-weight: 700; }
+  .dash-val { color: var(--color-ink-soft); font-size: 0.92rem; text-align: right; }
+  .ratio-bar-wrap {
+    margin-top: 10px;
+    height: 16px;
+    border: 2px solid var(--color-ink-soft);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--color-flower-soft);
+    position: relative;
+  }
+  .ratio-bar-fill {
+    height: 100%;
+    background: repeating-linear-gradient(45deg, var(--color-shit), var(--color-shit) 6px, var(--color-shit-deep) 6px, var(--color-shit-deep) 12px);
+    transition: width 500ms var(--ease);
+  }
+  .ratio-target {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 0;
+    border-left: 2.5px dashed var(--color-good);
+  }
+  .advice {
+    margin-top: 10px;
+    font-size: 0.9rem;
+    color: var(--color-ink);
+    background: #FFF8E6;
+    border-radius: 10px;
+    padding: 8px 10px;
+    border: 1.5px dashed var(--color-shit);
+  }
+  .advice.warn { background: #FCE9E8; border-color: var(--color-warn); color: var(--color-warn); }
+
+  /* ============================================================
+     底部记一笔栏 + 导航
+     ============================================================ */
+  .addbar {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    margin-top: 10px;
+    flex: none;
+  }
+  .addbar input {
+    flex: 1;
+    min-width: 0;
+    font-family: inherit;
+    font-size: 1rem;
+    padding: 12px 14px;
+    border: 2.5px solid var(--color-ink-soft);
+    border-radius: var(--radius-blob);
+    background: var(--color-paper-2);
+    box-shadow: var(--shadow-lift);
+    outline: none;
+  }
+  .addbar input:focus { border-color: var(--color-flower-deep); }
+  .btn-add {
+    flex: none;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 700;
+    white-space: nowrap;
+    padding: 12px 16px;
+    border: 2.5px solid var(--color-ink);
+    border-radius: var(--radius-blob);
+    background: var(--color-flower);
+    color: var(--color-ink);
+    cursor: pointer;
+    box-shadow: var(--shadow-lift);
+  }
+  .btn-add:active { transform: translateY(2px); box-shadow: var(--shadow-doodle); }
+
+  nav.tabs {
+    flex: none;
+    width: 100%;
+    max-width: var(--maxw);
+    position: relative;
+    z-index: 2;
+    background: var(--color-paper-2);
+    border-top: 2.5px solid var(--color-line);
+    display: flex;
+    justify-content: space-around;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav.tabs button {
+    flex: 1;
+    background: none;
+    border: none;
+    font-family: inherit;
+    padding: 8px 4px 9px;
+    font-size: 0.72rem;
+    color: var(--color-ink-soft);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  nav.tabs button .ic { font-size: 1.3rem; }
+  nav.tabs button.active { color: var(--color-flower-deep); font-weight: 700; }
+  nav.tabs button.active .ic { transform: scale(1.18) rotate(-6deg); }
+
+  /* ============================================================
+     视图切换
+     ============================================================ */
+  .view { display: none; }
+  .view.active { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; animation: fadeIn 200ms var(--ease); }
+  /* 可滚动视图：内部滚动（底部留白已由 .app 统一预留） */
+  #view-orchard.active, #view-report.active, #view-settings.active {
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: 6px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+  #view-orchard.active::-webkit-scrollbar,
+  #view-report.active::-webkit-scrollbar,
+  #view-settings.active::-webkit-scrollbar { width: 6px; }
+  #view-orchard.active::-webkit-scrollbar-thumb,
+  #view-report.active::-webkit-scrollbar-thumb,
+  #view-settings.active::-webkit-scrollbar-thumb { background: var(--color-line); border-radius: 6px; }
+  /* 今天：头部+中部滚动+底部停靠输入栏，刚好一屏 */
+  #view-today.active { overflow: hidden; padding: 0 2px 8px; }
+  .today-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;           /* 关键：不让卡片阴影撑出横向滚动条 */
+    display: flex;
+    flex-direction: column;
+    padding: 2px 4px 0;           /* 给描边/阴影留出空间，避免被裁切 */
+    scrollbar-width: none;        /* Firefox：隐藏滚动条（仍可滚动） */
+  }
+  .today-scroll::-webkit-scrollbar { width: 0; height: 0; }  /* WebKit：隐藏 */
+
+  .section-title {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin: 4px 0 12px;
+    transform: rotate(-1deg);
+  }
+
+  /* 果园 */
+  .orchard-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--color-paper-2);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-card);
+    margin-bottom: 10px;
+    box-shadow: var(--shadow-doodle);
+  }
+  .orchard-item .ico { font-size: 1.6rem; line-height: 1; }
+  .orchard-item .fruit { font-weight: 700; }
+  .orchard-item .from { font-size: 0.82rem; color: var(--color-ink-soft); display: block; margin-top: 2px; }
+
+  /* 周报 */
+  .report-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+  .report-tab {
+    flex: 1;
+    font-family: inherit;
+    padding: 8px;
+    border: 2.5px solid var(--color-line);
+    border-radius: var(--radius-blob);
+    background: var(--color-paper-2);
+    cursor: pointer;
+    font-size: 0.9rem;
+  }
+  .report-tab.active { border-color: var(--color-flower-deep); background: var(--color-flower-soft); font-weight: 700; }
+  .report-box {
+    background: var(--color-paper-2);
+    border: 2.5px solid var(--color-line);
+    border-radius: var(--radius-card);
+    padding: 14px;
+    white-space: pre-wrap;
+    font-size: 0.92rem;
+    line-height: 1.7;
+    box-shadow: var(--shadow-doodle);
+    min-height: 160px;
+  }
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+  /* 通用按钮 */
+  .btn {
+    font-family: inherit;
+    font-size: 0.95rem;
+    padding: 10px 16px;
+    border: 2.5px solid var(--color-ink);
+    border-radius: var(--radius-blob);
+    background: var(--color-paper-2);
+    color: var(--color-ink);
+    cursor: pointer;
+    box-shadow: var(--shadow-doodle);
+  }
+  .btn:active { transform: translateY(2px); box-shadow: none; }
+  .btn.primary { background: var(--color-flower); }
+  .btn.danger  { border-color: var(--color-warn); color: var(--color-warn); }
+  .btn.full { width: 100%; }
+
+  /* 设置 */
+  .setting-block {
+    background: var(--color-paper-2);
+    border: 2.5px solid var(--color-line);
+    border-radius: var(--radius-card);
+    padding: 14px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow-doodle);
+  }
+  .setting-block h3 { margin: 0 0 8px; font-size: 1.05rem; }
+  .setting-block p.hint { margin: 0 0 10px; font-size: 0.82rem; color: var(--color-ink-soft); }
+  .field-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .field-row label { min-width: 110px; }
+  input[type="number"], select {
+    font-family: inherit;
+    font-size: 1rem;
+    padding: 8px 10px;
+    border: 2px solid var(--color-line);
+    border-radius: 10px;
+    background: var(--color-paper);
+    outline: none;
+  }
+  input[type="range"] { flex: 1; accent-color: var(--color-flower-deep); }
+
+  /* ============================================================
+     弹窗 (Modal)
+     ============================================================ */
+  .modal-mask {
+    position: fixed; inset: 0;
+    background: rgba(58, 51, 43, 0.4);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 50;
+    padding: 0;
+  }
+  .modal-mask.open { display: flex; animation: fadeIn 160ms var(--ease); }
+  .modal {
+    background: var(--color-paper);
+    border: 3px solid var(--color-ink);
+    border-bottom: none;
+    border-radius: 24px 24px 0 0;
+    width: 100%;
+    max-width: var(--maxw);
+    padding: 20px;
+    box-shadow: 0 -6px 0 rgba(58,51,43,.12);
+    animation: slideUp 280ms var(--ease);
+    max-height: 88dvh;
+    overflow-y: auto;
+  }
+  .modal h2 { margin: 0 0 4px; font-size: 1.3rem; word-break: break-word; }
+  .modal .type-badge {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: var(--radius-blob);
+    font-weight: 700;
+    margin: 6px 0 14px;
+    border: 2.5px solid;
+  }
+  .type-badge.flower { background: var(--color-flower-soft); border-color: var(--color-flower-deep); color: var(--color-flower-deep); }
+  .type-badge.shit   { background: var(--color-shit-soft); border-color: var(--color-shit); color: var(--color-shit-deep); }
+  .modal label.field-label { display: block; font-weight: 700; margin: 12px 0 6px; }
+  .modal textarea, .modal input.text {
+    width: 100%;
+    font-family: inherit;
+    font-size: 1rem;
+    padding: 10px 12px;
+    border: 2px solid var(--color-line);
+    border-radius: 12px;
+    background: var(--color-paper-2);
+    outline: none;
+    resize: vertical;
+  }
+  .modal textarea:focus, .modal input.text:focus { border-color: var(--color-flower-deep); }
+  .fruit-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  .fruit-chip {
+    font-family: inherit;
+    font-size: 0.85rem;
+    padding: 6px 12px;
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-blob);
+    background: var(--color-paper-2);
+    cursor: pointer;
+  }
+  .fruit-chip.active { background: var(--color-flower); border-color: var(--color-flower-deep); font-weight: 700; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 18px; }
+  .modal-actions .btn { flex: 1; }
+  .reclassify {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--color-ink-soft);
+  }
+  .reclassify a { color: var(--color-flower-deep); cursor: pointer; text-decoration: underline dotted; }
+
+  /* ============================================================
+     toast
+     ============================================================ */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 130px;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--color-ink);
+    color: var(--color-paper);
+    padding: 10px 18px;
+    border-radius: var(--radius-blob);
+    font-size: 0.9rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms, transform 200ms;
+    z-index: 80;
+    box-shadow: var(--shadow-lift);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* 爆裂粒子（由 JS 用 Web Animations 驱动方向） */
+  .particle {
+    position: fixed;
+    font-size: 1.2rem;
+    line-height: 1;
+    pointer-events: none;
+    z-index: 90;
+    will-change: transform, opacity;
+  }
+
+  /* 落点冲击波 */
+  .burst-ring {
+    position: fixed;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 88;
+    border: 3px solid;
+  }
+  .burst-ring.flower { border-color: var(--color-flower-deep); }
+  .burst-ring.shit   { border-color: var(--color-shit); }
+  @keyframes ring { 0% { opacity: .85; width: 16px; height: 16px; } 100% { opacity: 0; width: 170px; height: 170px; } }
+
+  /* 拖拽中的卡片 */
+  .pending-card.dragging {
+    z-index: 60;
+    box-shadow: var(--shadow-lift);
+    cursor: grabbing;
+    transition: none;
+    opacity: 0.96;
+  }
+  /* 拖到池子上方时的高亮 */
+  .pool.drag-over { animation: poolPulse 600ms var(--ease) infinite; }
+  .pool.drag-over.flower { background: var(--color-flower); border-style: dashed; }
+  .pool.drag-over.shit   { background: #E7D6A6; border-style: dashed; }
+  @keyframes poolPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+
+  /* ============================================================
+     动画
+     ============================================================ */
+  @keyframes popUp { from { opacity: 0; transform: translateY(24px) scale(0.9); } to { opacity: 1; transform: none; } }
+  @keyframes flyIn { 0% { opacity: 0; transform: translateY(-30px) scale(0.7) rotate(-8deg); } 100% { opacity: 1; transform: none; } }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: none; } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-6px) rotate(-1deg); } 40% { transform: translateX(6px) rotate(1deg); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+  @keyframes fall { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(120px) rotate(220deg); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+
+  /* 桌面且高度足够时稍微宽松 */
+  @media (min-width: 560px) and (min-height: 760px) {
+    .pool { min-height: 260px; }
+  }
+
+  /* 矮屏收紧间距，优先保证"今天"初始态能一屏看完 */
+  @media (max-height: 720px) {
+    :root { --space: 10px; }
+    .brand { font-size: 1.45rem; }
+    .sub { font-size: 0.86rem; gap: 6px; }
+    .pool { min-height: 170px; padding: 10px 8px; }
+    .pool-head { margin-bottom: 5px; padding-bottom: 4px; font-size: 0.98rem; }
+    .pool-head .big { font-size: 1.45rem; }
+    .pool-empty { padding: 12px 4px; }
+    .dash { padding: 10px 12px; }
+    .dash-row { padding: 2px 0; }
+    .ratio-bar-wrap { margin-top: 6px; }
+    .addbar input, .btn-add { padding-top: 10px; padding-bottom: 10px; }
+  }
+
+  /* ============================================================
+     手绘涂鸦再加强（审美升级）
+     ============================================================ */
+
+  /* 纸张颗粒：极淡噪声叠在全局之上，像真纸 */
+  .grain {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0.05;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* 内容需在颗粒之上；固定层保持各自的 position，避免底栏掉回文档流 */
+  .app { position: relative; z-index: 2; }
+
+  /* 给主要面板/卡片当"画布"，承载手绘描边 */
+  .pool, .dash, .setting-block, .report-box,
+  .pending-card, .item-card, .orchard-item,
+  .modal, .pill, .advice {
+    position: relative;
+  }
+
+  /* 手绘第二道描边：贴在元素外沿、用 #wobble 抖成手画线条。
+     z-index:-1 让它躲到元素背景之下，只露出"画歪"的外圈，文字始终清晰 */
+  .pool::before, .dash::before, .setting-block::before, .report-box::before,
+  .pending-card::before, .item-card::before, .orchard-item::before,
+  .modal::before, .pill::before, .advice::before {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border: 2px solid var(--sketch-color, var(--color-ink-soft));
+    border-radius: inherit;
+    filter: url(#wobble);
+    opacity: 0.5;
+    pointer-events: none;
+    z-index: -1;
+  }
+  /* 小卡片用细一点的抖动，避免太毛躁 */
+  .item-card::before, .pending-card::before, .orchard-item::before, .pill::before {
+    inset: -2px;
+    border-width: 1.5px;
+    filter: url(#wobble2);
+  }
+
+  /* 描边颜色跟随主题 */
+  .pool.flower { --sketch-color: var(--color-flower-deep); }
+  .pool.shit   { --sketch-color: var(--color-shit); }
+  .dash, .setting-block, .report-box, .modal { --sketch-color: var(--color-ink-soft); }
+  .advice { --sketch-color: var(--color-shit); }
+  .advice.warn { --sketch-color: var(--color-warn); }
+
+  /* 卡片随手摆放的轻微歪斜（rotate 与 :active 的 transform 互不冲突） */
+  .pool-list .item-card:nth-child(3n+1) { rotate: -0.8deg; }
+  .pool-list .item-card:nth-child(3n+2) { rotate: 0.7deg; }
+  .pool-list .item-card:nth-child(3n)   { rotate: -0.3deg; }
+  .orchard-item:nth-child(odd)  { rotate: -0.5deg; }
+  .orchard-item:nth-child(even) { rotate: 0.5deg; }
+
+  /* 胶带：池子和仪表盘顶上贴一截半透明和纸胶带 */
+  .pool::after, .dash::after {
+    content: "";
+    position: absolute;
+    top: -11px;
+    left: 50%;
+    width: 72px;
+    height: 22px;
+    transform: translateX(-50%) rotate(-3.5deg);
+    background-color: rgba(255, 224, 130, 0.5);
+    background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.28) 0 5px, transparent 5px 10px);
+    border: 1px solid rgba(205, 170, 70, 0.3);
+    box-shadow: 1px 2px 3px rgba(58, 51, 43, 0.1);
+    z-index: 3;
+    pointer-events: none;
+  }
+  .pool.shit::after { transform: translateX(-50%) rotate(3deg); background-color: rgba(190, 210, 120, 0.45); }
+  .dash::after { width: 60px; transform: translateX(-50%) rotate(2.5deg); }
+
+  /* 马克笔高光：标题底部一道手刷的荧光带 */
+  .brand, .section-title {
+    background-repeat: no-repeat;
+    background-size: 100% 42%;
+    background-position: 2% 76%;
+    padding-left: 6px;
+    padding-right: 10px;
+  }
+  .brand {
+    background-image: linear-gradient(101deg,
+      rgba(255,183,197,0) 0%, rgba(255,183,197,.65) 8%,
+      rgba(255,183,197,.65) 94%, rgba(255,183,197,0) 100%);
+  }
+  .section-title {
+    background-image: linear-gradient(99deg,
+      rgba(255,224,130,0) 0%, rgba(255,224,130,.7) 8%,
+      rgba(255,224,130,.7) 95%, rgba(255,224,130,0) 100%);
+  }
+
+  /* 池标题：手写下划线（用伪元素画一条歪线） */
+  .pool-head { position: relative; padding-bottom: 6px; }
+  .pool-head::after {
+    content: "";
+    position: absolute;
+    left: 18%;
+    right: 18%;
+    bottom: 0;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--sketch-color, var(--color-ink-soft));
+    opacity: 0.55;
+    filter: url(#wobble2);
+  }
+
+  /* 记一笔：给主按钮也加一道手绘描边，呼应整体 */
+  .btn-add { position: relative; }
+  .btn-add::before {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border: 2px solid var(--color-ink);
+    border-radius: inherit;
+    filter: url(#wobble);
+    opacity: 0.45;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  /* 品牌旁的小涂鸦 */
+  .brand::after {
+    content: "✦";
+    font-size: 0.7em;
+    color: var(--color-flower-deep);
+    vertical-align: super;
+    margin-left: 2px;
+    display: inline-block;
+    rotate: 12deg;
+  }
+
+  /* 贡献者签名墙 */
+  #credits-wall { display: flex; flex-direction: column; gap: 14px; }
+  .cv-head { display: flex; align-items: center; gap: 8px; }
+  .cv-badge {
+    background: var(--color-flower);
+    border: 2px solid var(--color-ink);
+    border-radius: var(--radius-blob);
+    padding: 1px 11px;
+    font-weight: 700;
+  }
+  .cv-date { color: var(--color-ink-soft); font-size: 0.82rem; }
+  .cv-note { font-size: 0.83rem; color: var(--color-ink-soft); margin: 5px 0 9px; }
+  .cv-wall { display: flex; flex-wrap: wrap; gap: 11px; }
+  .sig {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 14px 6px 7px;
+    background: var(--color-paper-2);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-doodle);
+    font-size: 1rem;
+    position: relative;
+  }
+  .sig:nth-child(odd)  { rotate: -2deg; }
+  .sig:nth-child(even) { rotate: 1.6deg; }
+  .sig-txt { display: flex; flex-direction: column; line-height: 1.18; }
+  .sig .role { font-size: 0.7rem; color: var(--color-ink-soft); margin-top: 1px; }
+  .sig-ava {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid var(--color-ink);
+    background: var(--color-flower-soft);
+    display: inline-grid;
+    place-items: center;
+    font-size: 1.1rem;
+    overflow: hidden;
+  }
+  #my-ava-preview { display: inline-flex; }
+
+  /* DeepSeek 连接测试状态 */
+  .ds-status {
+    margin-top: 10px;
+    font-size: 0.86rem;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1.5px dashed var(--color-line);
+    line-height: 1.5;
+    word-break: break-word;
+  }
+  .ds-status.ok   { color: var(--color-good); border-color: var(--color-good); background: #EEF7EE; }
+  .ds-status.fail { color: var(--color-warn); border-color: var(--color-warn); background: #FCE9E8; }
+  .ds-status.warn { color: var(--color-shit-deep); border-color: var(--color-shit); background: #FFF8E6; }
+  .sig-me { background: var(--color-flower-soft); border-color: var(--color-flower-deep); }
+  .sig-me::after {
+    content: "本机";
+    position: absolute;
+    top: -9px; right: -7px;
+    background: var(--color-flower-deep);
+    color: #fff;
+    font-size: 0.58rem;
+    padding: 1px 6px;
+    border-radius: 9px;
+    rotate: 6deg;
+  }
+  .setting-block code {
+    background: var(--color-shit-soft);
+    border: 1px solid var(--color-line);
+    border-radius: 5px;
+    padding: 0 5px;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 0.85em;
+  }
+
+  /* 低端设备/省电：用户要求减少动态时，连滤镜也省掉，回退到原本的不规则圆角边框 */
+  @media (prefers-reduced-motion: reduce) {
+    .pool::before, .dash::before, .setting-block::before, .report-box::before,
+    .pending-card::before, .item-card::before, .orchard-item::before,
+    .modal::before, .pill::before, .advice::before,
+    .btn-add::before, .pool-head::after { filter: none; }
+    .grain { display: none; }
+  }
+</style>
+</head>
+<body>
+  <!-- 手绘抖动滤镜：用位移噪声把直线边框"画歪"，只作用于装饰描边，文字保持清晰 -->
+  <svg class="svg-defs" aria-hidden="true" focusable="false" width="0" height="0">
+    <filter id="wobble" x="-12%" y="-12%" width="124%" height="124%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.016" numOctaves="2" seed="7" result="n" />
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+    <filter id="wobble2" x="-12%" y="-12%" width="124%" height="124%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.022" numOctaves="2" seed="19" result="n" />
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </svg>
+  <!-- 纸张颗粒 -->
+  <div class="grain" aria-hidden="true"></div>
+
+  <div class="app">
+    <!-- ===================== 今天 ===================== -->
+    <section class="view active" id="view-today">
+      <div class="today-scroll">
+      <header class="top">
+        <div class="brand"><span class="emoji">💩</span><span class="emoji">🌸</span> Shihua</div>
+        <div class="sub">
+          <span id="today-label">📅 今天</span>
+          <span class="pill" id="target-pill">🎯 含屎量目标 ≤<b id="target-text">30%</b></span>
+        </div>
+      </header>
+
+      <div class="pending-zone" id="pending-zone"></div>
+
+      <div class="pools">
+        <div class="pool flower" id="pool-flower">
+          <div class="pool-head">
+            <span class="big">🌸</span>
+            花池 <span class="pool-count" id="count-flower">0</span>
+          </div>
+          <div class="pool-list" id="list-flower"></div>
+        </div>
+        <div class="pool shit" id="pool-shit">
+          <div class="pool-head">
+            <span class="big">💩</span>
+            屎池 <span class="pool-count" id="count-shit">0</span>
+          </div>
+          <div class="pool-list" id="list-shit"></div>
+        </div>
+      </div>
+
+      <div class="dash" id="dash"></div>
+      </div><!-- /today-scroll -->
+
+      <!-- 记一笔栏：停靠在「今天」底部，随内容上方滚动 -->
+      <div class="addbar" id="addbar">
+        <input type="text" id="add-input" placeholder="干了啥？记一笔…" maxlength="80"
+               enterkeyhint="done" autocomplete="off" />
+        <button class="btn-add" id="btn-add">+ 记一笔</button>
+      </div>
+    </section>
+
+    <!-- ===================== 果园 ===================== -->
+    <section class="view" id="view-orchard">
+      <div class="section-title">🍎 果园</div>
+      <div id="orchard-list"></div>
+    </section>
+
+    <!-- ===================== 周报 ===================== -->
+    <section class="view" id="view-report">
+      <div class="section-title">💎 周报</div>
+      <div class="report-tabs">
+        <button class="report-tab active" data-rep="boss">给领导看 📋</button>
+        <button class="report-tab" data-rep="self">给自己看 📊</button>
+        <button class="report-tab" data-rep="ai">✨ AI 整合</button>
+      </div>
+      <div class="report-box" id="report-box"></div>
+      <p class="hint" id="ai-hint" style="display:none; margin:10px 2px 0; color:var(--color-ink-soft);"></p>
+      <div class="btn-row">
+        <button class="btn primary" id="btn-copy-report">📋 复制</button>
+        <button class="btn" id="btn-refresh-report">🔄 重新生成</button>
+        <button class="btn primary" id="btn-ai-generate" style="display:none;">✨ 生成</button>
+      </div>
+    </section>
+
+    <!-- ===================== 设置 ===================== -->
+    <section class="view" id="view-settings">
+      <div class="section-title">⚙️ 设置</div>
+
+      <div class="setting-block">
+        <h3>🎯 含屎量目标</h3>
+        <p class="hint">每天工作里"屎"占的比例，不超过这个数就达标。越低越好。</p>
+        <div class="field-row">
+          <input type="range" id="set-ratio" min="0" max="100" step="5" />
+          <span><b id="set-ratio-val">30</b>%</span>
+        </div>
+      </div>
+
+      <div class="setting-block">
+        <h3>📅 周报提醒日</h3>
+        <p class="hint">这一天打开会提示你看周报。</p>
+        <div class="field-row">
+          <label>每周</label>
+          <select id="set-report-day">
+            <option value="monday">周一</option>
+            <option value="tuesday">周二</option>
+            <option value="wednesday">周三</option>
+            <option value="thursday">周四</option>
+            <option value="friday">周五</option>
+            <option value="saturday">周六</option>
+            <option value="sunday">周日</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="setting-block">
+        <h3>✨ AI 周报（DeepSeek）</h3>
+        <p class="hint">填入你的 DeepSeek API Key，周报页就能一键生成「AI 整合版」。Key 只存在本机、<b>不会写进导出备份</b>。生成时会把<b>本周事项文本</b>发送到 DeepSeek —— 介意就别开。</p>
+        <div class="field-row">
+          <label>API Key</label>
+          <input type="password" id="set-ds-key" placeholder="sk-..." autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="field-row">
+          <label>接口地址</label>
+          <input type="text" id="set-ds-base" placeholder="https://api.deepseek.com" spellcheck="false" />
+        </div>
+        <div class="field-row">
+          <label>模型</label>
+          <input type="text" id="set-ds-model" placeholder="deepseek-chat" spellcheck="false" />
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="btn-ds-test">🔌 测试连接</button>
+        </div>
+        <div id="ds-test-status" class="ds-status" style="display:none;"></div>
+      </div>
+
+      <div class="setting-block">
+        <h3>💾 数据备份</h3>
+        <p class="hint">数据只存在这台设备上。换设备就导出 → 在新设备导入。</p>
+        <div class="btn-row">
+          <button class="btn" id="btn-export">⬇️ 导出数据</button>
+          <button class="btn" id="btn-import">⬆️ 导入数据</button>
+        </div>
+        <input type="file" id="import-file" accept="application/json,.json" hidden />
+      </div>
+
+      <div class="setting-block">
+        <h3>🧹 清空</h3>
+        <p class="hint">删掉所有记录，从头开始。删了就没了，先导出再清空。</p>
+        <button class="btn danger" id="btn-wipe">🗑️ 清空所有数据</button>
+      </div>
+
+      <div class="setting-block">
+        <h3>🙌 贡献者 · 签名墙</h3>
+        <p class="hint">为爱发电的小项目，欢迎一起玩。每个版本的贡献者都刻在这儿 —— 也包括你。</p>
+        <div id="credits-wall"></div>
+        <div class="field-row" style="margin-top:14px;">
+          <input type="text" id="set-my-name" placeholder="你的名字 / 昵称" maxlength="20" spellcheck="false" autocomplete="off" />
+          <button class="btn primary" id="btn-sign">✍️ 留名</button>
+        </div>
+        <div class="field-row">
+          <label>头像</label>
+          <span id="my-ava-preview"></span>
+          <button class="btn" id="btn-pick-ava">🖼️ 选图</button>
+          <button class="btn" id="btn-clear-ava" style="display:none;">清除</button>
+          <input type="file" id="my-ava-file" accept="image/*" hidden />
+        </div>
+        <p class="hint" style="margin-top:8px;">想正式刻进版本里：① 在源码 <code>CONTRIBUTORS</code> 里加一行发 PR；② 或点「留名」后用上面「导出数据」，把名字发给维护者收录。</p>
+      </div>
+
+      <div class="setting-block" style="text-align:center; box-shadow:none; border-style:dashed;">
+        <p class="hint" style="margin:0;">“Shihua，跟你自己说实话。”</p>
+        <p class="hint" id="app-version" style="margin:6px 0 0; opacity:.7;">v1.0 · 纯本地 · 无注册 · 数据是你的</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- 底部导航 -->
+  <nav class="tabs">
+    <button class="active" data-view="today"><span class="ic">📝</span>今天</button>
+    <button data-view="orchard"><span class="ic">🍎</span>果园</button>
+    <button data-view="report"><span class="ic">💎</span>周报</button>
+    <button data-view="settings"><span class="ic">⚙️</span>设置</button>
+  </nav>
+
+  <!-- 详情弹窗 -->
+  <div class="modal-mask" id="modal-mask">
+    <div class="modal" id="modal"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ================================================================
+   Shihua — 单文件屎花分类器
+   模块划分（为后续扩展保留边界）：
+     Store   : IndexedDB 仓储层（带 schema 版本）
+     Stats   : 含屎量 / 本周 / 预警 计算
+     Report  : 周报生成（A 给领导 / B 给自己）
+     Backup  : JSON 导出 / 导入
+     UI      : 渲染 + 事件 + 动画
+     App     : 启动
+   ================================================================ */
+const Shihua = {};
+
+/* ---------- 常量 ---------- */
+Shihua.Const = {
+  DB_NAME: "shihua",
+  DB_VERSION: 1,
+  STORE_ITEMS: "items",
+  STORE_SETTINGS: "settings",
+  TYPE_FLOWER: "flower",
+  TYPE_SHIT: "shit",
+  DEFAULTS: {
+    daily_target_ratio: 30,
+    week_report_day: "friday",
+    // AI（DeepSeek）—— 自带 Key，纯前端直连，不导出
+    deepseek_api_key: "",
+    deepseek_base_url: "https://api.deepseek.com",
+    deepseek_model: "deepseek-chat",
+    // 你在签名墙上的名字 + 头像（本机）
+    contributor_name: "",
+    contributor_avatar: ""
+  },
+  // 果实预选项（点选比打字快）
+  FRUIT_CATEGORIES: [
+    { key: "income",   label: "签单/项目收入" },
+    { key: "progress", label: "推进了项目进度" },
+    { key: "network",  label: "认识了关键人/人脉" },
+    { key: "skill",    label: "学到了新东西/技能" },
+    { key: "credit",   label: "得到了认可/加分" },
+    { key: "other",    label: "其他" }
+  ],
+  WEEK_DAY_INDEX: { sunday:0, monday:1, tuesday:2, wednesday:3, thursday:4, friday:5, saturday:6 },
+
+  // 当前版本
+  VERSION: "1.0",
+
+  // 贡献者签名墙（按版本归档）——
+  // 想留名？在对应版本的 people 里加一行 { name, role } 发 PR，或在 App 里「留名」后把导出发给维护者。
+  CONTRIBUTORS: [
+    {
+      version: "1.0",
+      date: "2026-06",
+      note: "初版：🌸💩 双池 · 拖拽发泄 · 含屎量 · 🍎果园 · 周报 · ✨AI 整合",
+      people: [
+        { name: "棉球", role: "镇店之宝 · 首席舔屏官", emoji: "🐶", avatar: "assets/avatars/mianqiu.jpg" }
+        // ↓ 你的名字加在这里；avatar 可填图片路径或留空（留空用 emoji / 名字首字）
+      ]
+    }
+  ]
+};
+
+/* ================================================================
+   工具
+   ================================================================ */
+Shihua.Util = {
+  uuid() {
+    if (crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  },
+  // 本地日期 YYYY-MM-DD（不受时区 toISOString 偏移影响）
+  localDate(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  },
+  // 本周内的日期集合（按周一为一周起点）
+  weekDates(ref = new Date()) {
+    const base = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+    const dow = (base.getDay() + 6) % 7; // 周一=0
+    const monday = new Date(base);
+    monday.setDate(base.getDate() - dow);
+    const dates = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      dates.push(Shihua.Util.localDate(d));
+    }
+    return dates;
+  },
+  escapeHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+};
+
+/* ================================================================
+   Store — IndexedDB 仓储层（Repository 模式）
+   ================================================================ */
+Shihua.Store = (() => {
+  const C = Shihua.Const;
+  let adapterPromise = null;
+  let _mode = "unknown"; // 'idb' | 'localStorage' | 'memory'
+
+  /* ---- IndexedDB 适配器 ---- */
+  function initIDB() {
+    return new Promise((resolve, reject) => {
+      if (!("indexedDB" in window) || !window.indexedDB) { reject(new Error("no-indexeddb")); return; }
+      let req;
+      try {
+        // 在沙箱/隐私环境下，open() 可能同步抛 SecurityError
+        req = window.indexedDB.open(C.DB_NAME, C.DB_VERSION);
+      } catch (e) { reject(e); return; }
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        // 可扩展：未来版本在此按 e.oldVersion 做迁移
+        if (!db.objectStoreNames.contains(C.STORE_ITEMS)) {
+          const s = db.createObjectStore(C.STORE_ITEMS, { keyPath: "id" });
+          s.createIndex("date", "date", { unique: false });
+          s.createIndex("type", "type", { unique: false });
+        }
+        if (!db.objectStoreNames.contains(C.STORE_SETTINGS)) {
+          db.createObjectStore(C.STORE_SETTINGS, { keyPath: "key" });
+        }
+      };
+      req.onsuccess = () => resolve(makeIDBAdapter(req.result));
+      req.onerror = () => reject(req.error || new Error("idb-open-failed"));
+      req.onblocked = () => reject(new Error("idb-blocked"));
+    });
+  }
+
+  function makeIDBAdapter(db) {
+    const tx = (store, mode) => db.transaction(store, mode).objectStore(store);
+    const p = (request) => new Promise((res, rej) => {
+      request.onsuccess = () => res(request.result);
+      request.onerror = () => rej(request.error);
+    });
+    return {
+      items: {
+        getAll: () => p(tx(C.STORE_ITEMS, "readonly").getAll()),
+        put:    (it) => p(tx(C.STORE_ITEMS, "readwrite").put(it)),
+        delete: (id) => p(tx(C.STORE_ITEMS, "readwrite").delete(id)),
+        clear:  () => p(tx(C.STORE_ITEMS, "readwrite").clear())
+      },
+      settings: {
+        async getAll() {
+          const rows = await p(tx(C.STORE_SETTINGS, "readonly").getAll());
+          const out = { ...C.DEFAULTS };
+          rows.forEach((r) => { out[r.key] = r.value; });
+          return out;
+        },
+        set: (key, value) => p(tx(C.STORE_SETTINGS, "readwrite").put({ key, value })),
+        clear: () => p(tx(C.STORE_SETTINGS, "readwrite").clear())
+      }
+    };
+  }
+
+  /* ---- localStorage 适配器（IndexedDB 不可用时回退，仍可持久化） ---- */
+  function initLS() {
+    const probe = "__shihua_probe__";
+    window.localStorage.setItem(probe, "1");
+    window.localStorage.removeItem(probe); // 不可用会抛错 → 进一步回退到内存
+    const KEY_ITEMS = "shihua_items", KEY_SET = "shihua_settings";
+    const readItems = () => { try { return JSON.parse(localStorage.getItem(KEY_ITEMS)) || []; } catch { return []; } };
+    const writeItems = (a) => localStorage.setItem(KEY_ITEMS, JSON.stringify(a));
+    const readSet = () => { try { return JSON.parse(localStorage.getItem(KEY_SET)) || {}; } catch { return {}; } };
+    const writeSet = (o) => localStorage.setItem(KEY_SET, JSON.stringify(o));
+    return {
+      items: {
+        getAll: async () => readItems(),
+        put: async (it) => { const a = readItems(); const i = a.findIndex((x) => x.id === it.id); if (i >= 0) a[i] = it; else a.push(it); writeItems(a); },
+        delete: async (id) => writeItems(readItems().filter((x) => x.id !== id)),
+        clear: async () => writeItems([])
+      },
+      settings: {
+        getAll: async () => ({ ...C.DEFAULTS, ...readSet() }),
+        set: async (k, v) => { const s = readSet(); s[k] = v; writeSet(s); },
+        clear: async () => localStorage.removeItem(KEY_SET)
+      }
+    };
+  }
+
+  /* ---- 内存适配器（最后兜底：永不报错，但刷新即丢） ---- */
+  function initMemory() {
+    let mem = [], set = {};
+    return {
+      items: {
+        getAll: async () => mem.slice(),
+        put: async (it) => { const i = mem.findIndex((x) => x.id === it.id); if (i >= 0) mem[i] = it; else mem.push(it); },
+        delete: async (id) => { mem = mem.filter((x) => x.id !== id); },
+        clear: async () => { mem = []; }
+      },
+      settings: {
+        getAll: async () => ({ ...C.DEFAULTS, ...set }),
+        set: async (k, v) => { set[k] = v; },
+        clear: async () => { set = {}; }
+      }
+    };
+  }
+
+  async function initAdapter() {
+    try { const a = await initIDB(); _mode = "idb"; return a; }
+    catch (e1) {
+      console.warn("[Shihua] IndexedDB 不可用，回退 localStorage：", e1 && e1.name || e1);
+      try { const a = initLS(); _mode = "localStorage"; return a; }
+      catch (e2) {
+        console.warn("[Shihua] localStorage 也不可用，回退内存（数据不持久）：", e2 && e2.name || e2);
+        _mode = "memory"; return initMemory();
+      }
+    }
+  }
+
+  function getAdapter() {
+    if (!adapterPromise) adapterPromise = initAdapter();
+    return adapterPromise;
+  }
+
+  const items = {
+    getAll: () => getAdapter().then((a) => a.items.getAll()),
+    put:    (it) => getAdapter().then((a) => a.items.put(it)),
+    delete: (id) => getAdapter().then((a) => a.items.delete(id)),
+    clear:  () => getAdapter().then((a) => a.items.clear())
+  };
+  const settings = {
+    getAll: () => getAdapter().then((a) => a.settings.getAll()),
+    set: (k, v) => getAdapter().then((a) => a.settings.set(k, v)),
+    clear: () => getAdapter().then((a) => a.settings.clear())
+  };
+
+  return { open: getAdapter, items, settings, mode: () => _mode };
+})();
+
+/* ================================================================
+   Stats — 计算含屎量、本周、预警
+   ================================================================ */
+Shihua.Stats = (() => {
+  const C = Shihua.Const;
+
+  function countByType(list) {
+    let flower = 0, shit = 0;
+    list.forEach((it) => {
+      if (it.type === C.TYPE_FLOWER) flower++;
+      else if (it.type === C.TYPE_SHIT) shit++;
+    });
+    return { flower, shit, total: flower + shit };
+  }
+
+  // 含屎量 = 屎 / (屎+花)，越低越好。无数据返回 null
+  function ratio(list) {
+    const { shit, total } = countByType(list);
+    if (total === 0) return null;
+    return Math.round((shit / total) * 100);
+  }
+
+  function forDate(items, date) {
+    return items.filter((it) => it.date === date);
+  }
+
+  // 连续 N 天 屎 > 花 预警
+  function warningStreak(items, refDate = new Date()) {
+    let streak = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(refDate);
+      d.setDate(refDate.getDate() - i);
+      const ds = Shihua.Util.localDate(d);
+      const c = countByType(forDate(items, ds));
+      if (c.total === 0) {
+        if (i === 0) continue; // 今天还没记，跳过不算断
+        break;
+      }
+      if (c.shit > c.flower) streak++;
+      else break;
+    }
+    return streak;
+  }
+
+  return { countByType, ratio, forDate, warningStreak };
+})();
+
+/* ================================================================
+   Report — 周报生成
+   ================================================================ */
+Shihua.Report = (() => {
+  const C = Shihua.Const;
+
+  function thisWeekItems(items) {
+    const dates = new Set(Shihua.Util.weekDates());
+    return items.filter((it) => dates.has(it.date));
+  }
+
+  // 版本 A：给领导看
+  function boss(items) {
+    const week = thisWeekItems(items);
+    const flowers = week.filter((i) => i.type === C.TYPE_FLOWER);
+    const shits = week.filter((i) => i.type === C.TYPE_SHIT);
+
+    const lines = ["本周工作重点：", ""];
+    if (flowers.length === 0) {
+      lines.push("（本周还没有标记重点工作，先去花池记几笔吧）");
+    } else {
+      flowers.forEach((f, i) => {
+        let line = `${i + 1}. ${f.content}`;
+        if (f.note) line += `（${f.note}）`;
+        else if (f.fruit) line += `（成果：${f.fruit}）`;
+        lines.push(line);
+      });
+    }
+    if (shits.length > 0) {
+      lines.push(`${flowers.length + 1}. 完成${shits.length}项部门例会、答题、协助等常规工作`);
+    }
+    lines.push("", "下周计划：继续推进重点项目，跟进未结事项。");
+    lines.push("", "（可交给 AI 润色，加上“深度赋能”“行业领先”等套话）");
+    return lines.join("\n");
+  }
+
+  // 版本 B：给自己看
+  function self(items, settings) {
+    const week = thisWeekItems(items);
+    const flowers = week.filter((i) => i.type === C.TYPE_FLOWER);
+    const shits = week.filter((i) => i.type === C.TYPE_SHIT);
+    const r = Shihua.Stats.ratio(week);
+    const target = settings.daily_target_ratio;
+    const fruits = flowers.filter((f) => f.fruit);
+    const rants = shits.filter((s) => s.note);
+
+    const flowerNames = flowers.map((f) => f.content).join("、") || "（空）";
+    const shitNames = shits.map((s) => s.content).join("、") || "（空）";
+    const fruitNames = fruits.map((f) => f.fruit).join(" + ") || "（还没填果实）";
+
+    const ratioLine = r === null
+      ? "📈 含屎量：本周还没数据"
+      : `📈 含屎量：${r}% ${r > target ? "⚠️" : "✅"}（目标 ≤${target}%）`;
+
+    const lines = [
+      "📊 本周盘点",
+      `├─ 🌸 花（${flowers.length}）：${flowerNames}`,
+      `├─ 💩 屎（${shits.length}）：${shitNames}`,
+      `├─ ${ratioLine}`,
+      `└─ 🍎 成果：${fruitNames}`
+    ];
+    if (rants.length > 0) {
+      lines.push("", "💬 吐槽：");
+      rants.forEach((s) => lines.push(`  · ${s.content} —— ${s.note}`));
+    }
+    return lines.join("\n");
+  }
+
+  return { boss, self, thisWeekItems };
+})();
+
+/* ================================================================
+   AI — DeepSeek 周报整合（OpenAI 兼容接口，浏览器直连，自带 Key）
+   ================================================================ */
+Shihua.AI = (() => {
+  const C = Shihua.Const;
+
+  // 把本周事项压成结构化摘要，交给模型整合
+  function buildDigest(items) {
+    const week = Shihua.Report.thisWeekItems(items);
+    const flowers = week.filter((i) => i.type === C.TYPE_FLOWER);
+    const shits = week.filter((i) => i.type === C.TYPE_SHIT);
+    return {
+      花_重点事项: flowers.map((f) => ({
+        事项: f.content,
+        成果: f.fruit || "",
+        备注: f.note || ""
+      })),
+      屎_杂事: shits.map((s) => s.content),
+      量化成果: flowers.filter((f) => f.fruit).map((f) => f.fruit),
+      含屎量百分比: Shihua.Stats.ratio(week)
+    };
+  }
+
+  function buildMessages(items) {
+    const system =
+      "你是一名帮职场打工人写周报的中文助理。根据用户给出的本周真实事项，整合成一份给领导看的周报。" +
+      "要求：1) 措辞专业、平实、可信，绝不浮夸，绝不编造未发生的事；" +
+      "2) 结构为三段：『本周工作』分条列出重点（把零碎杂事合并为一条“部门例会及常规事务”），" +
+      "『本周成果』突出可量化结果，『下周计划』给出2-3条合理推进项；" +
+      "3) 直接输出周报正文，不要解释、不要加代码块或多余标题。";
+    const user = "本周事项（JSON）：\n" + JSON.stringify(buildDigest(items), null, 2);
+    return [
+      { role: "system", content: system },
+      { role: "user", content: user }
+    ];
+  }
+
+  function endpoint(settings) {
+    const base = (settings.deepseek_base_url || C.DEFAULTS.deepseek_base_url).replace(/\/+$/, "");
+    return base + "/chat/completions";
+  }
+
+  async function call(settings, body, timeoutMs) {
+    const key = (settings.deepseek_api_key || "").trim();
+    if (!key) throw new Error("NO_KEY");
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs || 25000);
+    let res;
+    try {
+      res = await fetch(endpoint(settings), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+        body: JSON.stringify(body),
+        signal: ctrl.signal
+      });
+    } catch (e) {
+      if (e && e.name === "AbortError") throw new Error("TIMEOUT");
+      throw e; // 网络/跨域错误（TypeError）原样抛出，由 UI 翻译
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!res.ok) {
+      let detail = "";
+      try { const e = await res.json(); detail = (e.error && e.error.message) || JSON.stringify(e); }
+      catch (_) { detail = res.statusText; }
+      throw new Error("API_" + res.status + ": " + detail);
+    }
+    return res.json();
+  }
+
+  // 生成整合周报
+  async function generateReport(items, settings) {
+    const data = await call(settings, {
+      model: settings.deepseek_model || C.DEFAULTS.deepseek_model,
+      messages: buildMessages(items),
+      temperature: 0.6,
+      stream: false
+    });
+    const text = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if (!text) throw new Error("空响应");
+    return text.trim();
+  }
+
+  // 轻量连通性测试
+  async function ping(settings) {
+    await call(settings, {
+      model: settings.deepseek_model || C.DEFAULTS.deepseek_model,
+      messages: [{ role: "user", content: "ping" }],
+      max_tokens: 1,
+      stream: false
+    }, 15000);
+    return true;
+  }
+
+  return { generateReport, ping, buildMessages, buildDigest };
+})();
+
+/* ================================================================
+   Backup — 导出 / 导入
+   ================================================================ */
+Shihua.Backup = (() => {
+  async function buildJson(items, settings) {
+    return {
+      _app: "shihua",
+      _version: Shihua.Const.DB_VERSION,
+      settings: {
+        daily_target_ratio: settings.daily_target_ratio,
+        week_report_day: settings.week_report_day,
+        contributor_name: settings.contributor_name || "",
+        contributor_avatar: settings.contributor_avatar || ""
+      },
+      items
+    };
+  }
+
+  function download(obj) {
+    const json = JSON.stringify(obj, null, 2);
+    const name = `shihua-backup-${Shihua.Util.localDate().replace(/-/g, "")}.json`;
+    // 安卓 APK 内：走原生「另存为」，规避 WebView 不支持 blob 下载
+    if (window.AndroidBridge && typeof window.AndroidBridge.saveBackup === "function") {
+      try { window.AndroidBridge.saveBackup(name, json); return; } catch (e) { /* 回退浏览器路径 */ }
+    }
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // 解析并校验导入文件，返回标准结构或抛错
+  function parse(text) {
+    const data = JSON.parse(text);
+    if (!data || typeof data !== "object") throw new Error("文件格式不对");
+    const items = Array.isArray(data.items) ? data.items : [];
+    // 边界校验：每条至少要有 id 和 content
+    const cleanItems = items
+      .filter((it) => it && typeof it === "object" && it.content != null)
+      .map((it) => ({
+        id: it.id || Shihua.Util.uuid(),
+        content: String(it.content),
+        type: (it.type === "flower" || it.type === "shit") ? it.type : null,
+        fruit: it.fruit ? String(it.fruit) : "",
+        fruit_category: it.fruit_category || "",
+        note: it.note ? String(it.note) : "",
+        date: /^\d{4}-\d{2}-\d{2}$/.test(it.date) ? it.date : Shihua.Util.localDate(),
+        created_at: Number(it.created_at) || Date.now()
+      }));
+    const settings = (data.settings && typeof data.settings === "object") ? data.settings : {};
+    return { items: cleanItems, settings };
+  }
+
+  return { buildJson, download, parse };
+})();
+
+/* ================================================================
+   UI — 渲染 + 事件 + 动画
+   ================================================================ */
+Shihua.UI = (() => {
+  const C = Shihua.Const;
+  const $ = (id) => document.getElementById(id);
+
+  const state = {
+    items: [],
+    settings: { ...C.DEFAULTS },
+    currentView: "today",
+    reportMode: "boss",
+    modalItemId: null,
+    aiReport: "" // 最近一次 AI 生成的周报（内存缓存）
+  };
+
+  /* ---------- 数据加载 ---------- */
+  async function reload() {
+    state.items = await Shihua.Store.items.getAll();
+    state.settings = await Shihua.Store.settings.getAll();
+  }
+
+  /* ---------- toast ---------- */
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+  }
+
+  /* ---------- 动效 ---------- */
+  const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // 发泄用的随机短语
+  const VENT = {
+    shit:   ["扔了！", "滚！", "啪！", "拜拜了您嘞", "眼不见为净", "下水道见 🚽", "爷不伺候了"],
+    flower: ["开花啦 🌸", "记一功", "这才是正事", "值了", "留着年终看"]
+  };
+
+  // 爆裂粒子：从落点向四周飞散
+  function spawnParticles(x, y, emojis, n = 8) {
+    if (reducedMotion()) return;
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement("div");
+      p.className = "particle";
+      p.textContent = emojis[i % emojis.length];
+      p.style.left = x + "px";
+      p.style.top = y + "px";
+      p.style.fontSize = (0.85 + Math.random() * 1.2) + "rem";
+      document.body.appendChild(p);
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 45 + Math.random() * 100;
+      const dx = Math.cos(ang) * dist;
+      const dy = Math.sin(ang) * dist;
+      const rot = Math.random() * 720 - 360;
+      const dur = 650 + Math.random() * 450;
+      p.animate(
+        [
+          { transform: "translate(-50%,-50%) translate(0,0) rotate(0) scale(1)", opacity: 1, offset: 0 },
+          { transform: `translate(-50%,-50%) translate(${dx}px,${dy}px) rotate(${rot}deg) scale(1.05)`, opacity: 1, offset: 0.55 },
+          { transform: `translate(-50%,-50%) translate(${dx * 1.15}px,${dy + 95}px) rotate(${rot * 1.3}deg) scale(.5)`, opacity: 0, offset: 1 }
+        ],
+        { duration: dur, easing: "cubic-bezier(.2,.7,.3,1)", fill: "forwards" }
+      );
+      setTimeout(() => p.remove(), dur + 60);
+    }
+  }
+
+  // 落点冲击波
+  function burstRing(x, y, type) {
+    if (reducedMotion()) return;
+    const r = document.createElement("div");
+    r.className = "burst-ring " + type;
+    r.style.left = x + "px";
+    r.style.top = y + "px";
+    document.body.appendChild(r);
+    r.animate(
+      [{ width: "16px", height: "16px", opacity: 0.85 }, { width: "170px", height: "170px", opacity: 0 }],
+      { duration: 600, easing: "cubic-bezier(.16,1,.3,1)", fill: "forwards" }
+    );
+    setTimeout(() => r.remove(), 660);
+  }
+
+  // 分类时的统一特效（拖拽放下 & 点按钮 都走这里）
+  function playClassifyFX(type, point) {
+    const x = (point && point.x != null) ? point.x : window.innerWidth / 2;
+    const y = (point && point.y != null) ? point.y : window.innerHeight / 2;
+    const strong = !!(point && point.strong);
+    const n = strong ? 16 : 9;
+    if (type === C.TYPE_FLOWER) spawnParticles(x, y, ["🌸", "🌼", "🌷", "✨", "🌱"], n);
+    else spawnParticles(x, y, ["💩", "💨", "💢", "🗑️"], n);
+    burstRing(x, y, type);
+    try {
+      if (navigator.vibrate) navigator.vibrate(type === C.TYPE_SHIT ? (strong ? [40, 30, 60] : 30) : 20);
+    } catch (e) { /* ignore */ }
+    if (strong) {
+      const arr = type === C.TYPE_FLOWER ? VENT.flower : VENT.shit;
+      toast(arr[Math.floor(Math.random() * arr.length)]);
+    }
+  }
+
+  /* ================= 渲染：今天 ================= */
+  function renderToday() {
+    const today = Shihua.Util.localDate();
+    const todays = state.items.filter((it) => it.date === today);
+    const pending = todays.filter((it) => it.type == null);
+    const flowers = todays.filter((it) => it.type === C.TYPE_FLOWER);
+    const shits = todays.filter((it) => it.type === C.TYPE_SHIT);
+
+    // 待分类
+    const pz = $("pending-zone");
+    pz.innerHTML = pending.map((it) => `
+      <div class="pending-card" data-id="${it.id}">
+        <div class="content">
+          <div class="tag">待分类 · 拖进池子，或点 🌸 / 💩</div>
+          ${Shihua.Util.escapeHtml(it.content)}
+        </div>
+        <div class="sort-btns">
+          <button class="sort-btn flower" data-sort="flower" data-id="${it.id}" title="花">🌸</button>
+          <button class="sort-btn shit" data-sort="shit" data-id="${it.id}" title="屎">💩</button>
+        </div>
+      </div>`).join("");
+
+    // 双池
+    $("count-flower").textContent = flowers.length;
+    $("count-shit").textContent = shits.length;
+    $("list-flower").innerHTML = flowers.length
+      ? flowers.map(flowerCardHtml).join("")
+      : `<div class="pool-empty">还没浇花 🌱</div>`;
+    $("list-shit").innerHTML = shits.length
+      ? shits.map(shitCardHtml).join("")
+      : `<div class="pool-empty">今天还没铲屎 ✨</div>`;
+
+    // 仪表盘
+    renderDash(todays);
+
+    // 日期标签
+    $("today-label").textContent = `📅 今天 · ${today}`;
+    $("target-text").textContent = state.settings.daily_target_ratio + "%";
+  }
+
+  function flowerCardHtml(it) {
+    const stage = it.fruit ? "🍎" : "🌸";
+    const fruit = it.fruit ? `<span class="fruit-line">🍎 ${Shihua.Util.escapeHtml(it.fruit)}</span>` : "";
+    return `<div class="item-card" data-id="${it.id}">
+      <span class="stage">${stage}</span>${Shihua.Util.escapeHtml(it.content)}${fruit}</div>`;
+  }
+  function shitCardHtml(it) {
+    const note = it.note ? `<span class="note-line">💬 ${Shihua.Util.escapeHtml(it.note)}</span>` : "";
+    return `<div class="item-card" data-id="${it.id}">
+      <span class="stage">💩</span>${Shihua.Util.escapeHtml(it.content)}${note}</div>`;
+  }
+
+  function renderDash(todays) {
+    const target = state.settings.daily_target_ratio;
+    const todayCount = Shihua.Stats.countByType(todays);
+    const todayRatio = Shihua.Stats.ratio(todays);
+    const week = Shihua.Report.thisWeekItems(state.items);
+    const weekCount = Shihua.Stats.countByType(week);
+    const weekRatio = Shihua.Stats.ratio(week);
+    const streak = Shihua.Stats.warningStreak(state.items);
+
+    let advice = "";
+    if (todayRatio === null) {
+      advice = `<div class="advice">今天还没记账。想起干了啥就记一笔 👇</div>`;
+    } else if (streak >= 3) {
+      advice = `<div class="advice warn">⚠️ 连续${streak}天屎比花多 —— 你最近净铲屎了，明天给自己留点浇花的时间。</div>`;
+    } else if (todayRatio > target) {
+      advice = `<div class="advice">今天含屎量有点高（${todayRatio}% > 目标 ≤${target}%），明天多浇花 🌸。</div>`;
+    } else {
+      advice = `<div class="advice">今天稳住了 🌸 含屎量 ${todayRatio}% ≤ 目标 ${target}%，不错。</div>`;
+    }
+
+    const barWidth = todayRatio === null ? 0 : todayRatio;
+    $("dash").innerHTML = `
+      <div class="dash-row">
+        <span class="dash-label">今日</span>
+        <span class="dash-val">🌸 ${todayCount.flower}件 / 💩 ${todayCount.shit}件 ${
+          todayRatio === null ? "" : "— 含屎量 " +todayRatio + "%"
+        }</span>
+      </div>
+      <div class="dash-row">
+        <span class="dash-label">本周</span>
+        <span class="dash-val">🌸 ${weekCount.flower}件 / 💩 ${weekCount.shit}件 ${
+          weekRatio === null ? "" : "— 含屎量 " +weekRatio + "%"
+        }</span>
+      </div>
+      <div class="ratio-bar-wrap" title="屎占比，越短越好">
+        <div class="ratio-bar-fill" style="width:${barWidth}%"></div>
+        <div class="ratio-target" style="left:${target}%"></div>
+      </div>
+      ${advice}`;
+  }
+
+  /* ================= 渲染：果园 ================= */
+  function renderOrchard() {
+    const withFruit = state.items
+      .filter((it) => it.type === C.TYPE_FLOWER && it.fruit)
+      .sort((a, b) => b.created_at - a.created_at);
+    const budding = state.items
+      .filter((it) => it.type === C.TYPE_FLOWER && !it.fruit)
+      .sort((a, b) => b.created_at - a.created_at);
+
+    const box = $("orchard-list");
+    if (withFruit.length === 0 && budding.length === 0) {
+      box.innerHTML = `<div class="pool-empty">还没有花。去花池记几笔，给它们填上"结了什么果"，这里就是你的真实业绩沉淀。</div>`;
+      return;
+    }
+    const fruitHtml = withFruit.map((it) => `
+      <div class="orchard-item" data-id="${it.id}">
+        <span class="ico">🍎</span>
+        <div>
+          <span class="fruit">${Shihua.Util.escapeHtml(it.fruit)}</span>
+          <span class="from">← ${Shihua.Util.escapeHtml(it.content)} · ${it.date}</span>
+        </div>
+      </div>`).join("");
+    const budHtml = budding.length
+      ? `<div class="section-title" style="font-size:1rem;margin-top:18px;opacity:.7;">🌱 还没结果的花苞</div>` +
+        budding.map((it) => `
+          <div class="orchard-item" data-id="${it.id}">
+            <span class="ico">🌱</span>
+            <div>
+              <span class="fruit" style="font-weight:400;">${Shihua.Util.escapeHtml(it.content)}</span>
+              <span class="from">${it.date} · 点一下补个果实</span>
+            </div>
+          </div>`).join("")
+      : "";
+    box.innerHTML = fruitHtml + budHtml;
+  }
+
+  /* ================= 渲染：周报 ================= */
+  function renderReport() {
+    const box = $("report-box");
+    const hint = $("ai-hint");
+    const isAI = state.reportMode === "ai";
+    $("btn-ai-generate").style.display = isAI ? "" : "none";
+    $("btn-refresh-report").style.display = isAI ? "none" : "";
+
+    if (isAI) {
+      const hasKey = !!(state.settings.deepseek_api_key || "").trim();
+      hint.style.display = "";
+      hint.innerHTML = hasKey
+        ? "点「生成」让 DeepSeek 把本周事项整合成给领导看的周报（会把事项文本发送到 DeepSeek）。"
+        : '还没设置 DeepSeek API Key —— 去 <a id="ai-goto-settings" style="color:var(--color-flower-deep);text-decoration:underline dotted;cursor:pointer;">设置</a> 填一下即可一键生成。';
+      box.textContent = state.aiReport || "（还没生成。点下面的「✨ 生成」试试。）";
+      $("btn-ai-generate").textContent = state.aiReport ? "🔄 重新生成" : "✨ 生成";
+    } else {
+      hint.style.display = "none";
+      box.textContent = state.reportMode === "boss"
+        ? Shihua.Report.boss(state.items)
+        : Shihua.Report.self(state.items, state.settings);
+    }
+    document.querySelectorAll(".report-tab").forEach((t) =>
+      t.classList.toggle("active", t.dataset.rep === state.reportMode));
+  }
+
+  /* ================= 渲染：设置 ================= */
+  function renderSettings() {
+    $("set-ratio").value = state.settings.daily_target_ratio;
+    $("set-ratio-val").textContent = state.settings.daily_target_ratio;
+    $("set-report-day").value = state.settings.week_report_day;
+    $("set-ds-key").value = state.settings.deepseek_api_key || "";
+    $("set-ds-base").value = state.settings.deepseek_base_url || C.DEFAULTS.deepseek_base_url;
+    $("set-ds-model").value = state.settings.deepseek_model || C.DEFAULTS.deepseek_model;
+    $("set-my-name").value = state.settings.contributor_name || "";
+    const ava = state.settings.contributor_avatar || "";
+    $("my-ava-preview").innerHTML = ava
+      ? `<img class="sig-ava" src="${ava.replace(/"/g, "&quot;")}" alt="">`
+      : `<span class="sig-ava ph">🙂</span>`;
+    $("btn-clear-ava").style.display = ava ? "" : "none";
+    $("app-version").textContent = "v" + C.VERSION + " · 纯本地 · 无注册 · 数据是你的";
+    renderCredits();
+  }
+
+  // 头像：有图用图（加载失败回退 emoji/首字），无图用占位
+  function avatarHtml(person) {
+    const fb = Shihua.Util.escapeHtml(person.emoji || (person.name || "?").trim().charAt(0) || "🙂");
+    if (person.avatar) {
+      const src = String(person.avatar).replace(/"/g, "&quot;");
+      return `<img class="sig-ava" src="${src}" alt="" onerror="this.outerHTML='<span class=&quot;sig-ava ph&quot;>${fb}</span>'">`;
+    }
+    return `<span class="sig-ava ph">${fb}</span>`;
+  }
+  function sigChip(person, extraClass, roleOverride) {
+    const esc = Shihua.Util.escapeHtml;
+    const role = roleOverride != null ? roleOverride : (person.role || "");
+    return `<span class="sig ${extraClass || ""}">${avatarHtml(person)}` +
+      `<span class="sig-txt">${esc(person.name)}${role ? `<span class="role">${esc(role)}</span>` : ""}</span></span>`;
+  }
+
+  // 贡献者签名墙：按版本渲染，当前版本附上本机签名 + 头像
+  function renderCredits() {
+    const wall = $("credits-wall");
+    if (!wall) return;
+    const esc = Shihua.Util.escapeHtml;
+    const myName = (state.settings.contributor_name || "").trim();
+    wall.innerHTML = C.CONTRIBUTORS.map((g) => {
+      let chips = (g.people || []).map((p) => sigChip(p)).join("");
+      if (g.version === C.VERSION && myName) {
+        chips += sigChip(
+          { name: myName, avatar: state.settings.contributor_avatar || "", emoji: "🙂" },
+          "sig-me",
+          "在 v" + C.VERSION + " 留名"
+        );
+      }
+      return `<div class="cv-group">
+        <div class="cv-head"><span class="cv-badge">v${esc(g.version)}</span><span class="cv-date">${esc(g.date || "")}</span></div>
+        ${g.note ? `<div class="cv-note">${esc(g.note)}</div>` : ""}
+        <div class="cv-wall">${chips || '<span class="cv-note">虚位以待 —— 你来当第一个</span>'}</div>
+      </div>`;
+    }).join("");
+  }
+
+  async function onSign() {
+    const v = $("set-my-name").value.trim();
+    state.settings.contributor_name = v;
+    await Shihua.Store.settings.set("contributor_name", v);
+    renderCredits();
+    toast(v ? `已在 v${C.VERSION} 留名 ✍️` : "已抹去名字");
+  }
+
+  // 选图 → 居中裁剪缩到 96px → JPEG data URI（本机存储，体积小）
+  function fileToAvatar(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const size = 96;
+        const s = Math.min(img.naturalWidth, img.naturalHeight);
+        const sx = (img.naturalWidth - s) / 2;
+        const sy = (img.naturalHeight - s) / 2;
+        const cv = document.createElement("canvas");
+        cv.width = cv.height = size;
+        cv.getContext("2d").drawImage(img, sx, sy, s, s, 0, 0, size, size);
+        URL.revokeObjectURL(url);
+        try { res(cv.toDataURL("image/jpeg", 0.82)); } catch (e) { rej(e); }
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("img-load")); };
+      img.src = url;
+    });
+  }
+  async function onAvatarFile(e) {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    try {
+      const data = await fileToAvatar(f);
+      state.settings.contributor_avatar = data;
+      await Shihua.Store.settings.set("contributor_avatar", data);
+      renderSettings();
+      renderCredits();
+      toast("头像已更新 🖼️");
+    } catch (err) { console.error(err); toast("读图失败，换张图试试"); }
+  }
+  async function onClearAvatar() {
+    state.settings.contributor_avatar = "";
+    await Shihua.Store.settings.set("contributor_avatar", "");
+    renderSettings();
+    renderCredits();
+    toast("已清除头像");
+  }
+
+  /* ---------- 统一刷新当前视图 ---------- */
+  function renderCurrent() {
+    if (state.currentView === "today") renderToday();
+    else if (state.currentView === "orchard") renderOrchard();
+    else if (state.currentView === "report") renderReport();
+    else if (state.currentView === "settings") renderSettings();
+    // 记一笔栏只在"今天"出现
+    $("addbar").style.display = state.currentView === "today" ? "flex" : "none";
+  }
+
+  /* ================= 操作（Actions） ================= */
+  async function addItem(content) {
+    const text = content.trim();
+    if (!text) return;
+    const item = {
+      id: Shihua.Util.uuid(),
+      content: text,
+      type: null,            // 待分类
+      fruit: "",
+      fruit_category: "",
+      note: "",
+      date: Shihua.Util.localDate(),
+      created_at: Date.now()
+    };
+    await Shihua.Store.items.put(item);
+    state.items.push(item);
+    renderToday();
+  }
+
+  async function classify(id, type, point) {
+    const item = state.items.find((it) => it.id === id);
+    if (!item) return;
+    item.type = type;
+    await Shihua.Store.items.put(item);
+    playClassifyFX(type, point);
+    renderToday();
+    // 新卡片飞入提示
+    const sel = type === C.TYPE_FLOWER ? "list-flower" : "list-shit";
+    const card = $(sel).querySelector(`[data-id="${id}"]`);
+    if (card) card.classList.add("flying-in");
+
+    // 屎过多 → 屎池抖
+    if (type === C.TYPE_SHIT) {
+      const todays = state.items.filter((it) => it.date === Shihua.Util.localDate());
+      const r = Shihua.Stats.ratio(todays);
+      if (r !== null && r > state.settings.daily_target_ratio) {
+        const pool = $("pool-shit");
+        pool.classList.remove("shake");
+        void pool.offsetWidth;
+        pool.classList.add("shake");
+      }
+    }
+  }
+
+  async function saveItem(id, patch) {
+    const item = state.items.find((it) => it.id === id);
+    if (!item) return;
+    Object.assign(item, patch);
+    await Shihua.Store.items.put(item);
+  }
+
+  async function deleteItem(id) {
+    await Shihua.Store.items.delete(id);
+    state.items = state.items.filter((it) => it.id !== id);
+  }
+
+  /* ================= 弹窗（详情） ================= */
+  function openModal(id) {
+    const item = state.items.find((it) => it.id === id);
+    if (!item) return;
+    state.modalItemId = id;
+    const m = $("modal");
+    if (item.type === C.TYPE_FLOWER) m.innerHTML = flowerModalHtml(item);
+    else if (item.type === C.TYPE_SHIT) m.innerHTML = shitModalHtml(item);
+    else { closeModal(); return; }
+    $("modal-mask").classList.add("open");
+    bindModalEvents(item);
+  }
+
+  function flowerModalHtml(it) {
+    const chips = C.FRUIT_CATEGORIES.map((c) => `
+      <button class="fruit-chip ${it.fruit_category === c.key ? "active" : ""}"
+              data-cat="${c.key}" data-label="${Shihua.Util.escapeHtml(c.label)}">${c.label}</button>`).join("");
+    return `
+      <h2>${Shihua.Util.escapeHtml(it.content)}</h2>
+      <span class="type-badge flower">🌸 花</span>
+      <label class="field-label">🍎 结了什么果？（选填）</label>
+      <div class="fruit-chips">${chips}</div>
+      <input class="text" id="m-fruit" placeholder="比如：签单60万" value="${Shihua.Util.escapeHtml(it.fruit)}" maxlength="60" />
+      <label class="field-label">📝 备注（选填）</label>
+      <textarea id="m-note" rows="2" placeholder="张科长说下月有集采…" maxlength="200">${Shihua.Util.escapeHtml(it.note)}</textarea>
+      <div class="modal-actions">
+        <button class="btn primary" id="m-save">保存</button>
+        <button class="btn danger" id="m-delete">删除</button>
+      </div>
+      <div class="reclassify">分错了？ <a id="m-reclass">改判为 💩 屎</a> · <a id="m-close">关闭</a></div>`;
+  }
+
+  function shitModalHtml(it) {
+    return `
+      <h2>${Shihua.Util.escapeHtml(it.content)}</h2>
+      <span class="type-badge shit">💩 屎</span>
+      <label class="field-label">💬 吐槽（选填）</label>
+      <textarea id="m-note" rows="3" placeholder="这破事花了一小时…" maxlength="200">${Shihua.Util.escapeHtml(it.note)}</textarea>
+      <p class="hint" style="color:var(--color-ink-soft);font-size:.82rem;margin:8px 0 0;">屎就是屎，不美化，不拯救。吐槽最大。</p>
+      <div class="modal-actions">
+        <button class="btn primary" id="m-save">保存</button>
+        <button class="btn danger" id="m-delete">删除</button>
+      </div>
+      <div class="reclassify">其实是好事？ <a id="m-reclass">改判为 🌸 花</a> · <a id="m-close">关闭</a></div>`;
+  }
+
+  function bindModalEvents(item) {
+    const m = $("modal");
+    // 果实 chip
+    m.querySelectorAll(".fruit-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const wasActive = chip.classList.contains("active");
+        m.querySelectorAll(".fruit-chip").forEach((c) => c.classList.remove("active"));
+        const fruitInput = $("m-fruit");
+        if (wasActive) { item.fruit_category = ""; return; }
+        chip.classList.add("active");
+        item.fruit_category = chip.dataset.cat;
+        // "其他"不预填，其余把分类标签填进输入框方便用户改
+        if (chip.dataset.cat !== "other" && fruitInput && !fruitInput.value.trim()) {
+          fruitInput.value = chip.dataset.label;
+        }
+      });
+    });
+
+    const save = $("m-save");
+    if (save) save.addEventListener("click", async () => {
+      const patch = {};
+      const noteEl = $("m-note");
+      const fruitEl = $("m-fruit");
+      if (noteEl) patch.note = noteEl.value.trim();
+      if (fruitEl) {
+        const newFruit = fruitEl.value.trim();
+        patch.fruit = newFruit;
+        patch.fruit_category = newFruit ? item.fruit_category : "";
+        // 填了果实 → 闪一下
+        if (newFruit && !item.fruit) {
+          const r = save.getBoundingClientRect();
+          spawnParticles(r.left + r.width / 2, r.top, ["✨", "🍎", "🌟"], 5);
+        }
+      }
+      await saveItem(item.id, patch);
+      closeModal();
+      renderCurrent();
+      toast("已保存 ✨");
+    });
+
+    const del = $("m-delete");
+    if (del) del.addEventListener("click", async () => {
+      await deleteItem(item.id);
+      closeModal();
+      renderCurrent();
+      toast("删了 🗑️");
+    });
+
+    const reclass = $("m-reclass");
+    if (reclass) reclass.addEventListener("click", async () => {
+      const newType = item.type === C.TYPE_FLOWER ? C.TYPE_SHIT : C.TYPE_FLOWER;
+      await saveItem(item.id, { type: newType });
+      closeModal();
+      renderCurrent();
+      toast(newType === C.TYPE_FLOWER ? "改判为 🌸 花" : "改判为 💩 屎");
+    });
+
+    const close = $("m-close");
+    if (close) close.addEventListener("click", closeModal);
+  }
+
+  function closeModal() {
+    $("modal-mask").classList.remove("open");
+    state.modalItemId = null;
+  }
+
+  /* ================= 拖拽分类（待分类卡片拖进池子） ================= */
+  let drag = null;     // { id, card, sx, sy, dx, dy, moved, pid }
+  let dragTrack = null; // 速度跟踪，用于"用力扔"判定
+
+  function poolHit(x, y) {
+    const inside = (el) => {
+      const r = el.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    };
+    if (inside($("pool-flower"))) return C.TYPE_FLOWER;
+    if (inside($("pool-shit"))) return C.TYPE_SHIT;
+    return null;
+  }
+  function setDropHighlight(hit) {
+    $("pool-flower").classList.toggle("drag-over", hit === C.TYPE_FLOWER);
+    $("pool-shit").classList.toggle("drag-over", hit === C.TYPE_SHIT);
+  }
+
+  function onDragDown(e) {
+    if (e.button != null && e.button !== 0) return;
+    const card = e.target.closest(".pending-card");
+    if (!card) return;
+    if (e.target.closest(".sort-btn")) return; // 点按钮不进入拖拽
+    drag = { id: card.dataset.id, card, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, pid: e.pointerId };
+    dragTrack = { lx: e.clientX, ly: e.clientY, lt: performance.now(), speed: 0 };
+    try { card.setPointerCapture(e.pointerId); } catch (_) {}
+    card.addEventListener("pointermove", onDragMove);
+    card.addEventListener("pointerup", onDragUp);
+    card.addEventListener("pointercancel", onDragUp);
+  }
+
+  function onDragMove(e) {
+    if (!drag) return;
+    drag.dx = e.clientX - drag.sx;
+    drag.dy = e.clientY - drag.sy;
+    const now = performance.now();
+    const dt = now - dragTrack.lt;
+    if (dt > 0) dragTrack.speed = Math.hypot(e.clientX - dragTrack.lx, e.clientY - dragTrack.ly) / dt;
+    dragTrack.lx = e.clientX; dragTrack.ly = e.clientY; dragTrack.lt = now;
+
+    if (!drag.moved && Math.hypot(drag.dx, drag.dy) > 6) {
+      drag.moved = true;
+      drag.card.classList.add("dragging");
+    }
+    if (drag.moved) {
+      const tilt = Math.max(-14, Math.min(14, drag.dx / 10));
+      drag.card.style.transform = `translate(${drag.dx}px,${drag.dy}px) rotate(${tilt}deg) scale(1.04)`;
+      setDropHighlight(poolHit(e.clientX, e.clientY));
+    }
+  }
+
+  function onDragUp(e) {
+    if (!drag) return;
+    const card = drag.card;
+    card.removeEventListener("pointermove", onDragMove);
+    card.removeEventListener("pointerup", onDragUp);
+    card.removeEventListener("pointercancel", onDragUp);
+    const hit = drag.moved ? poolHit(e.clientX, e.clientY) : null;
+    const strong = !!(dragTrack && dragTrack.speed > 0.7);
+    setDropHighlight(null);
+    const d = drag;
+    drag = null;
+    if (hit) {
+      // 放进池子 → 分类 + 落点特效（renderToday 会重建卡片，无需复位）
+      classify(d.id, hit, { x: e.clientX, y: e.clientY, strong });
+    } else if (d.moved) {
+      // 没进池子 → 弹回原位
+      card.style.transition = "transform 260ms var(--ease)";
+      card.style.transform = "translate(0,0) rotate(0) scale(1)";
+      card.classList.remove("dragging");
+      setTimeout(() => { card.style.transition = ""; card.style.transform = ""; }, 280);
+    }
+  }
+
+  function enableDrag() {
+    $("pending-zone").addEventListener("pointerdown", onDragDown);
+  }
+
+  /* ================= 视图切换 ================= */
+  function switchView(view) {
+    state.currentView = view;
+    document.querySelectorAll(".view").forEach((v) =>
+      v.classList.toggle("active", v.id === "view-" + view));
+    document.querySelectorAll("nav.tabs button").forEach((b) =>
+      b.classList.toggle("active", b.dataset.view === view));
+    renderCurrent();
+    window.scrollTo({ top: 0 });
+  }
+
+  /* ================= 绑定全局事件 ================= */
+  function bindEvents() {
+    // 记一笔
+    $("btn-add").addEventListener("click", async () => {
+      const inp = $("add-input");
+      await addItem(inp.value);
+      inp.value = "";
+      inp.focus();
+    });
+    $("add-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); $("btn-add").click(); }
+    });
+
+    // 待分类 + 卡片点击（事件委托）
+    $("view-today").addEventListener("click", (e) => {
+      const sortBtn = e.target.closest("[data-sort]");
+      if (sortBtn) {
+        const r = sortBtn.getBoundingClientRect();
+        classify(sortBtn.dataset.id, sortBtn.dataset.sort, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+        return;
+      }
+      const card = e.target.closest(".item-card");
+      if (card) openModal(card.dataset.id);
+    });
+
+    // 果园点击 → 打开详情
+    $("orchard-list").addEventListener("click", (e) => {
+      const row = e.target.closest("[data-id]");
+      if (row) openModal(row.dataset.id);
+    });
+
+    // 导航
+    document.querySelectorAll("nav.tabs button").forEach((b) =>
+      b.addEventListener("click", () => switchView(b.dataset.view)));
+
+    // 目标 pill → 跳设置
+    $("target-pill").addEventListener("click", () => switchView("settings"));
+
+    // 周报
+    document.querySelectorAll(".report-tab").forEach((t) =>
+      t.addEventListener("click", () => { state.reportMode = t.dataset.rep; renderReport(); }));
+    $("btn-copy-report").addEventListener("click", () => copyText($("report-box").textContent));
+    $("btn-refresh-report").addEventListener("click", renderReport);
+    $("btn-ai-generate").addEventListener("click", onAIGenerate);
+    $("ai-hint").addEventListener("click", (e) => {
+      if (e.target.id === "ai-goto-settings") switchView("settings");
+    });
+
+    // 设置：目标比
+    $("set-ratio").addEventListener("input", (e) => {
+      $("set-ratio-val").textContent = e.target.value;
+    });
+    $("set-ratio").addEventListener("change", async (e) => {
+      const v = Number(e.target.value);
+      state.settings.daily_target_ratio = v;
+      await Shihua.Store.settings.set("daily_target_ratio", v);
+      toast("目标已更新 🎯");
+    });
+    // 设置：周报日
+    $("set-report-day").addEventListener("change", async (e) => {
+      state.settings.week_report_day = e.target.value;
+      await Shihua.Store.settings.set("week_report_day", e.target.value);
+      toast("已设置 📅");
+    });
+
+    // 设置：DeepSeek
+    $("set-ds-key").addEventListener("change", async (e) => {
+      const v = e.target.value.trim();
+      state.settings.deepseek_api_key = v;
+      await Shihua.Store.settings.set("deepseek_api_key", v);
+      setTestStatus("", "");
+      toast(v ? "已保存 Key 🔑（仅本机）" : "已清空 Key");
+    });
+    $("set-ds-base").addEventListener("change", async (e) => {
+      const v = e.target.value.trim() || C.DEFAULTS.deepseek_base_url;
+      e.target.value = v;
+      state.settings.deepseek_base_url = v;
+      await Shihua.Store.settings.set("deepseek_base_url", v);
+    });
+    $("set-ds-model").addEventListener("change", async (e) => {
+      const v = e.target.value.trim() || C.DEFAULTS.deepseek_model;
+      e.target.value = v;
+      state.settings.deepseek_model = v;
+      await Shihua.Store.settings.set("deepseek_model", v);
+    });
+    $("btn-ds-test").addEventListener("click", onAITest);
+
+    // 设置：签名墙留名 + 头像
+    $("btn-sign").addEventListener("click", onSign);
+    $("set-my-name").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); onSign(); }
+    });
+    $("btn-pick-ava").addEventListener("click", () => $("my-ava-file").click());
+    $("my-ava-file").addEventListener("change", onAvatarFile);
+    $("btn-clear-ava").addEventListener("click", onClearAvatar);
+
+    // 导出
+    $("btn-export").addEventListener("click", async () => {
+      const json = await Shihua.Backup.buildJson(state.items, state.settings);
+      Shihua.Backup.download(json);
+      toast("已导出 ⬇️ 发微信/网盘存好");
+    });
+    // 导入
+    $("btn-import").addEventListener("click", () => $("import-file").click());
+    $("import-file").addEventListener("change", handleImport);
+
+    // 清空
+    $("btn-wipe").addEventListener("click", async () => {
+      if (!confirm("确定清空所有数据？删了就没了。建议先导出备份。")) return;
+      await Shihua.Store.items.clear();
+      state.items = [];
+      renderCurrent();
+      toast("已清空 🧹");
+    });
+
+    // 点遮罩关闭弹窗
+    $("modal-mask").addEventListener("click", (e) => {
+      if (e.target === $("modal-mask")) closeModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && $("modal-mask").classList.contains("open")) closeModal();
+    });
+  }
+
+  async function handleImport(e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const { items, settings } = Shihua.Backup.parse(text);
+      if (!confirm(`即将导入 ${items.length} 条记录，会覆盖当前所有数据。继续？`)) return;
+      // 覆盖式导入
+      await Shihua.Store.items.clear();
+      for (const it of items) await Shihua.Store.items.put(it);
+      if (settings.daily_target_ratio != null)
+        await Shihua.Store.settings.set("daily_target_ratio", Number(settings.daily_target_ratio));
+      if (settings.week_report_day)
+        await Shihua.Store.settings.set("week_report_day", String(settings.week_report_day));
+      if (settings.contributor_name != null)
+        await Shihua.Store.settings.set("contributor_name", String(settings.contributor_name));
+      if (settings.contributor_avatar != null)
+        await Shihua.Store.settings.set("contributor_avatar", String(settings.contributor_avatar));
+      await reload();
+      renderCurrent();
+      toast(`导入成功 ✅ 共 ${items.length} 条`);
+    } catch (err) {
+      console.error(err);
+      toast("导入失败：文件格式不对 ❌");
+    }
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(
+        () => toast("已复制 📋 去钉钉/邮件粘贴吧"),
+        () => fallbackCopy(text)
+      );
+    } else fallbackCopy(text);
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); toast("已复制 📋"); }
+    catch { toast("复制失败，请手动选择"); }
+    ta.remove();
+  }
+
+  /* ---------- AI（DeepSeek） ---------- */
+  function humanizeAIError(err) {
+    const m = String((err && err.message) || err || "");
+    if (m === "NO_KEY") return "还没填 API Key（去设置里填）";
+    if (m === "TIMEOUT") return "请求超时，接口没响应（检查网络 / 接口地址 / Key）";
+    if (err && (err.name === "TypeError" || err.name === "AbortError")) return "连不上接口（网络问题，或浏览器跨域被拦截）。检查网络和接口地址";
+    if (m.startsWith("API_401")) return "API Key 无效或未授权（401）";
+    if (m.startsWith("API_402")) return "账户余额不足（402）";
+    if (m.startsWith("API_403")) return "无权限（403）";
+    if (m.startsWith("API_429")) return "请求太频繁/限流（429），过会儿再试";
+    if (m.startsWith("API_5")) return "DeepSeek 服务端出错，稍后重试";
+    if (m.startsWith("API_")) return "接口返回错误：" + m.replace(/^API_/, "");
+    return m || "未知错误";
+  }
+
+  async function onAIGenerate() {
+    if (!(state.settings.deepseek_api_key || "").trim()) {
+      toast("先去设置填 DeepSeek API Key");
+      switchView("settings");
+      return;
+    }
+    if (Shihua.Report.thisWeekItems(state.items).length === 0) {
+      toast("本周还没记录，先去记几笔");
+      return;
+    }
+    const box = $("report-box");
+    const btn = $("btn-ai-generate");
+    btn.disabled = true;
+    btn.textContent = "整合中…";
+    box.textContent = "✨ DeepSeek 正在整合本周周报，请稍候…";
+    try {
+      const text = await Shihua.AI.generateReport(state.items, state.settings);
+      state.aiReport = text;
+      box.textContent = text;
+      toast("AI 周报已生成 ✨");
+    } catch (err) {
+      console.error("[Shihua] AI 生成失败", err);
+      box.textContent = "生成失败：" + humanizeAIError(err) + "\n\n（不影响「给领导看 / 给自己看」两版，可照常复制）";
+    } finally {
+      btn.disabled = false;
+      btn.textContent = state.aiReport ? "🔄 重新生成" : "✨ 生成";
+    }
+  }
+
+  function setTestStatus(msg, kind) {
+    const el = $("ds-test-status");
+    if (!el) return;
+    el.textContent = msg || "";
+    el.className = "ds-status" + (kind ? " " + kind : "");
+    el.style.display = msg ? "block" : "none";
+  }
+  async function onAITest() {
+    const btn = $("btn-ds-test");
+    if (!(state.settings.deepseek_api_key || "").trim()) {
+      setTestStatus("⚠️ 先在上面填 API Key 再测试", "warn");
+      return;
+    }
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = "测试中…";
+    setTestStatus("⏳ 正在连接 DeepSeek…", "");
+    try {
+      await Shihua.AI.ping(state.settings);
+      setTestStatus("✅ 连接成功！现在可以去周报页用「AI 整合」了", "ok");
+      toast("连接成功 ✅");
+    } catch (err) {
+      console.error("[Shihua] 测试连接失败", err);
+      setTestStatus("❌ 连接失败：" + humanizeAIError(err), "fail");
+      toast("连接失败 ❌");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  }
+
+  /* ---------- 周报提醒（设定的那天） ---------- */
+  function maybeRemindReport() {
+    const todayIdx = new Date().getDay();
+    const wantIdx = C.WEEK_DAY_INDEX[state.settings.week_report_day];
+    const hasWeekData = Shihua.Report.thisWeekItems(state.items).length > 0;
+    if (todayIdx === wantIdx && hasWeekData) {
+      setTimeout(() => toast("📅 今天是周报日，去「周报」看看本周盘点吧"), 900);
+    }
+  }
+
+  async function init() {
+    await reload();
+    bindEvents();
+    enableDrag();
+    switchView("today");
+    maybeRemindReport();
+    // 兜底到内存时，提醒用户数据本次有效（沙箱/隐私环境）
+    if (Shihua.Store.mode() === "memory") {
+      setTimeout(() => toast("⚠️ 当前环境无法存档，数据仅本次有效"), 1200);
+    }
+  }
+
+  return { init, reload, renderCurrent };
+})();
+
+/* ================================================================
+   App — 启动 + PWA（内联 manifest / service worker，保持单文件）
+   ================================================================ */
+(function App() {
+  // 内联 manifest（Blob），让单文件也能"添加到主屏幕"
+  try {
+    const manifest = {
+      name: "Shihua 屎花",
+      short_name: "Shihua",
+      description: "跟你自己说实话。一个屎花分类器。",
+      start_url: ".",
+      display: "standalone",
+      background_color: "#FBF7EF",
+      theme_color: "#FFB7C5",
+      icons: [{
+        src: "data:image/svg+xml," + encodeURIComponent(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512">
+             <rect width="512" height="512" rx="96" fill="#FFB7C5"/>
+             <text x="50%" y="54%" font-size="240" text-anchor="middle" dominant-baseline="middle">🌸</text>
+             <text x="50%" y="80%" font-size="120" text-anchor="middle" dominant-baseline="middle">💩</text>
+           </svg>`),
+        sizes: "512x512",
+        type: "image/svg+xml",
+        purpose: "any maskable"
+      }]
+    };
+    const blob = new Blob([JSON.stringify(manifest)], { type: "application/json" });
+    const link = document.createElement("link");
+    link.rel = "manifest";
+    link.href = URL.createObjectURL(blob);
+    document.head.appendChild(link);
+  } catch (e) { /* 离线 file:// 下可忽略 */ }
+
+  // Service Worker：仅在 https/localhost 注册（file:// 不支持，可忽略）
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    const swCode = `
+      const CACHE = "shihua-v1";
+      self.addEventListener("install", (e) => self.skipWaiting());
+      self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+      self.addEventListener("fetch", (e) => {
+        if (e.request.method !== "GET") return;
+        e.respondWith(
+          caches.open(CACHE).then((c) =>
+            c.match(e.request).then((hit) =>
+              hit || fetch(e.request).then((res) => {
+                try { c.put(e.request, res.clone()); } catch (_) {}
+                return res;
+              }).catch(() => hit)
+            )
+          )
+        );
+      });`;
+    try {
+      const swUrl = URL.createObjectURL(new Blob([swCode], { type: "text/javascript" }));
+      navigator.serviceWorker.register(swUrl).catch(() => {});
+    } catch (e) { /* ignore */ }
+  }
+
+  // 启动
+  Shihua.Store.open()
+    .then(() => Shihua.UI.init())
+    .catch((err) => {
+      console.error("Shihua 启动失败", err);
+      document.body.insertAdjacentHTML("afterbegin",
+        `<div style="padding:20px;color:#D9534F;font-family:sans-serif">
+           启动失败：你的浏览器可能不支持 IndexedDB，或处于隐私模式。<br>${err}
+         </div>`);
+    });
+})();
+</script>
+</body>
+</html>
