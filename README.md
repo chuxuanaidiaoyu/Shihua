@@ -9,6 +9,7 @@
 
 - **直接双击** `index.html` 用浏览器打开就能用。
 - 或挂到 **GitHub Pages / 任意静态托管**，手机浏览器打开后「添加到主屏幕」即可像 App 一样使用（联网托管时还会启用离线缓存）。
+- **安卓 APK**：`android/` 下是一个离线内嵌 WebView 工程，用 Android Studio 一键出包，完全离线、不申请权限。见 [android/README.md](android/README.md)。
 
 ### 日常 15 秒
 

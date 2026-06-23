@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="paper">#FBF7EF</color>
+    <color name="flower">#FFB7C5</color>
+    <color name="flower_deep">#E86A8C</color>
+    <color name="shit">#8B6914</color>
+    <color name="ic_launcher_background">#FFB7C5</color>
+</resources>
