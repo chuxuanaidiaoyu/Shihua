@@ -901,7 +901,7 @@
         <div class="brand"><span class="emoji">💩</span><span class="emoji">🌸</span> Shihua</div>
         <div class="sub">
           <span id="today-label">📅 今天</span>
-          <span class="pill" id="target-pill">🎯 目标粪花比 <b id="target-text">30%</b></span>
+          <span class="pill" id="target-pill">🎯 含屎量目标 ≤<b id="target-text">30%</b></span>
         </div>
       </header>
 
@@ -963,8 +963,8 @@
       <div class="section-title">⚙️ 设置</div>
 
       <div class="setting-block">
-        <h3>🎯 目标粪花比</h3>
-        <p class="hint">每天的"屎"占比不超过这个数就达标。越低越好。</p>
+        <h3>🎯 含屎量目标</h3>
+        <p class="hint">每天工作里"屎"占的比例，不超过这个数就达标。越低越好。</p>
         <div class="field-row">
           <input type="range" id="set-ratio" min="0" max="100" step="5" />
           <span><b id="set-ratio-val">30</b>%</span>
@@ -1071,7 +1071,7 @@
    Shihua — 单文件屎花分类器
    模块划分（为后续扩展保留边界）：
      Store   : IndexedDB 仓储层（带 schema 版本）
-     Stats   : 粪花比 / 本周 / 预警 计算
+     Stats   : 含屎量 / 本周 / 预警 计算
      Report  : 周报生成（A 给领导 / B 给自己）
      Backup  : JSON 导出 / 导入
      UI      : 渲染 + 事件 + 动画
@@ -1118,7 +1118,7 @@ Shihua.Const = {
     {
       version: "1.0",
       date: "2026-06",
-      note: "初版：🌸💩 双池 · 拖拽发泄 · 粪花比 · 🍎果园 · 周报 · ✨AI 整合",
+      note: "初版：🌸💩 双池 · 拖拽发泄 · 含屎量 · 🍎果园 · 周报 · ✨AI 整合",
       people: [
         { name: "棉球", role: "镇店之宝 · 首席舔屏官", emoji: "🐶", avatar: "assets/avatars/mianqiu.jpg" }
         // ↓ 你的名字加在这里；avatar 可填图片路径或留空（留空用 emoji / 名字首字）
@@ -1300,7 +1300,7 @@ Shihua.Store = (() => {
 })();
 
 /* ================================================================
-   Stats — 计算粪花比、本周、预警
+   Stats — 计算含屎量、本周、预警
    ================================================================ */
 Shihua.Stats = (() => {
   const C = Shihua.Const;
@@ -1314,7 +1314,7 @@ Shihua.Stats = (() => {
     return { flower, shit, total: flower + shit };
   }
 
-  // 粪花比 = 屎 / (屎+花)，越低越好。无数据返回 null
+  // 含屎量 = 屎 / (屎+花)，越低越好。无数据返回 null
   function ratio(list) {
     const { shit, total } = countByType(list);
     if (total === 0) return null;
@@ -1397,8 +1397,8 @@ Shihua.Report = (() => {
     const fruitNames = fruits.map((f) => f.fruit).join(" + ") || "（还没填果实）";
 
     const ratioLine = r === null
-      ? "📈 粪花比：本周还没数据"
-      : `📈 粪花比：${r}% ${r > target ? "⚠️" : "✅"}（目标${target}%）`;
+      ? "📈 含屎量：本周还没数据"
+      : `📈 含屎量：${r}% ${r > target ? "⚠️" : "✅"}（目标 ≤${target}%）`;
 
     const lines = [
       "📊 本周盘点",
@@ -1436,7 +1436,7 @@ Shihua.AI = (() => {
       })),
       屎_杂事: shits.map((s) => s.content),
       量化成果: flowers.filter((f) => f.fruit).map((f) => f.fruit),
-      粪花比: Shihua.Stats.ratio(week)
+      含屎量百分比: Shihua.Stats.ratio(week)
     };
   }
 
@@ -1745,9 +1745,9 @@ Shihua.UI = (() => {
     } else if (streak >= 3) {
       advice = `<div class="advice warn">⚠️ 连续${streak}天屎比花多 —— 你最近净铲屎了，明天给自己留点浇花的时间。</div>`;
     } else if (todayRatio > target) {
-      advice = `<div class="advice">今天屎铲多了（${todayRatio}% > 目标${target}%），明天多浇花。</div>`;
+      advice = `<div class="advice">今天含屎量有点高（${todayRatio}% > 目标 ≤${target}%），明天多浇花 🌸。</div>`;
     } else {
-      advice = `<div class="advice">今天稳住了 🌸 粪花比 ${todayRatio}% ≤ 目标${target}%，不错。</div>`;
+      advice = `<div class="advice">今天稳住了 🌸 含屎量 ${todayRatio}% ≤ 目标 ${target}%，不错。</div>`;
     }
 
     const barWidth = todayRatio === null ? 0 : todayRatio;
@@ -1755,13 +1755,13 @@ Shihua.UI = (() => {
       <div class="dash-row">
         <span class="dash-label">今日</span>
         <span class="dash-val">🌸 ${todayCount.flower}件 / 💩 ${todayCount.shit}件 ${
-          todayRatio === null ? "" : "— 粪花比 " + todayRatio + "%"
+          todayRatio === null ? "" : "— 含屎量 " +todayRatio + "%"
         }</span>
       </div>
       <div class="dash-row">
         <span class="dash-label">本周</span>
         <span class="dash-val">🌸 ${weekCount.flower}件 / 💩 ${weekCount.shit}件 ${
-          weekRatio === null ? "" : "— 粪花比 " + weekRatio + "%"
+          weekRatio === null ? "" : "— 含屎量 " +weekRatio + "%"
         }</span>
       </div>
       <div class="ratio-bar-wrap" title="屎占比，越短越好">
