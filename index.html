@@ -204,7 +204,8 @@
     color: var(--color-ink-soft);
     font-weight: 400;
   }
-  .pool-list { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  .pool-list { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+  .pool-list::-webkit-scrollbar { width: 0; height: 0; }
   .pool-empty {
     text-align: center;
     color: var(--color-ink-soft);
@@ -370,17 +371,30 @@
   /* 可滚动视图：内部滚动（底部留白已由 .app 统一预留） */
   #view-orchard.active, #view-report.active, #view-settings.active {
     overflow-y: auto;
+    overflow-x: hidden;
     padding-bottom: 6px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
   }
+  #view-orchard.active::-webkit-scrollbar,
+  #view-report.active::-webkit-scrollbar,
+  #view-settings.active::-webkit-scrollbar { width: 6px; }
+  #view-orchard.active::-webkit-scrollbar-thumb,
+  #view-report.active::-webkit-scrollbar-thumb,
+  #view-settings.active::-webkit-scrollbar-thumb { background: var(--color-line); border-radius: 6px; }
   /* 今天：头部+中部滚动+底部停靠输入栏，刚好一屏 */
-  #view-today.active { overflow: hidden; }
+  #view-today.active { overflow: hidden; padding: 0 2px 8px; }
   .today-scroll {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    overflow-x: hidden;           /* 关键：不让卡片阴影撑出横向滚动条 */
     display: flex;
     flex-direction: column;
+    padding: 2px 4px 0;           /* 给描边/阴影留出空间，避免被裁切 */
+    scrollbar-width: none;        /* Firefox：隐藏滚动条（仍可滚动） */
   }
+  .today-scroll::-webkit-scrollbar { width: 0; height: 0; }  /* WebKit：隐藏 */
 
   .section-title {
     font-size: 1.3rem;
