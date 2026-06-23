@@ -60,6 +60,9 @@ public class MainActivity extends AppCompatActivity {
         ws.setDatabaseEnabled(true);         // 配合 IndexedDB
         ws.setAllowFileAccess(true);         // 读 assets 里的 index.html / 图片
         ws.setAllowContentAccess(true);
+        // 允许内置 file:// 页面调用 DeepSeek 等外部接口（本应用只加载自带 HTML，安全）
+        ws.setAllowFileAccessFromFileURLs(true);
+        ws.setAllowUniversalAccessFromFileURLs(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setLoadWithOverviewMode(true);
         ws.setUseWideViewPort(true);

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 完全离线：不申请任何网络/存储权限。数据存在 WebView 本地。 -->
+<!-- 核心功能完全离线、不申请存储权限；仅「AI 周报(DeepSeek)」需要联网，故声明 INTERNET。 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 仅供 AI 周报访问 DeepSeek；不开启 AI 时全程不联网 -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:allowBackup="true"
